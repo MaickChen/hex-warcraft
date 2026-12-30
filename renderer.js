@@ -835,9 +835,24 @@
 
   function drawUnit(ctx, unit, tile, r, time, showUpgradeHint, upgradeCost) {
     const bounce = unit.spawnAnim > 0 ? 1 + Math.sin(unit.spawnAnim * Math.PI) * 0.32 : 1;
-    const bob = unit.kind === 'tower' || unit.isCitadel || unit.kind === 'mine'
+    const isMoving = unit.moveProgress !== undefined && unit.moveProgress < 1;
+    const bob = unit.kind === 'tower' || unit.isCitadel || unit.kind === 'mine' || isMoving
       ? 0
       : Math.sin(time * 5.2 + unit.animOffset) * 1.8;
+
+    let baseX = tile.x;
+    let baseY = tile.y;
+    let hopY = 0;
+    let shadowScale = 1;
+    if (isMoving) {
+      const mp = Math.max(0, Math.min(1, unit.moveProgress));
+      const ease = mp * mp * (3 - 2 * mp);
+      baseX = unit.moveFromX + (tile.x - unit.moveFromX) * ease;
+      baseY = unit.moveFromY + (tile.y - unit.moveFromY) * ease;
+      const arc = Math.sin(mp * Math.PI);
+      hopY = -arc * 11 * (r / 28);
+      shadowScale = 1 - arc * 0.22;
+    }
 
     let lx = 0;
     let ly = 0;
@@ -847,23 +862,27 @@
       ly = Math.sin(unit.facingAngle) * kick * 0.75;
     }
 
-    const cx = tile.x + lx;
-    const cy = tile.y - 3 + bob + ly;
+    const cx = baseX + lx;
+    const cy = baseY - 3 + bob + ly + hopY;
     const s = (r / 28) * (unit.isCitadel ? 1.24 : unit.star >= 3 ? 1.12 : unit.star === 2 ? 1.06 : 1.0) * bounce;
 
+    // Ground shadow stays on hex plane while soldier hops
     ctx.save();
-    ctx.translate(cx, cy);
-
+    ctx.translate(baseX + lx * 0.5, baseY - 3 + ly * 0.5);
     ctx.beginPath();
-    ctx.ellipse(0, 8 * s, 14 * s, 7 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 8 * s, 14 * s * shadowScale, 7 * s * shadowScale, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(10, 18, 30, 0.32)';
     ctx.fill();
 
     ctx.beginPath();
-    ctx.ellipse(0, 7 * s, 13 * s, 6.2 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 7 * s, 13 * s * shadowScale, 6.2 * s * shadowScale, 0, 0, Math.PI * 2);
     ctx.strokeStyle = unit.team === 'player' ? 'rgba(165, 224, 255, 0.85)' : 'rgba(255, 160, 150, 0.85)';
     ctx.lineWidth = 2;
     ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(cx, cy);
 
     ctx.save();
     ctx.scale(s, s);

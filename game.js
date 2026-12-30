@@ -440,6 +440,14 @@
       atkAnim: 0,
       hitFlash: 0,
       slowTimer: 0,
+      canMove: !isCitadel && !!def.canMove,
+      moveCd: def.moveCd || 1.2,
+      moveTimer: 0.45 + Math.random() * 0.4,
+      moveFromX: 0,
+      moveFromY: 0,
+      moveProgress: 1,
+      lastTileKey: '',
+      lastStepTick: -1,
       facingAngle: team === 'player' ? -Math.PI / 4 : (3 * Math.PI) / 4,
       animOffset: Math.random() * 6.28
     };
@@ -558,6 +566,9 @@
     state.kills = 0;
     state.playerDeaths = 0;
     state.redFlips = 0;
+    state.footCaptures = 0;
+    state.movesCount = 0;
+    state.tickId = 0;
     state.enemyUpgrades = 0;
     state.counterWavesTriggered = 0;
     state.counterWave65 = false;
@@ -593,7 +604,7 @@
       [3, 3], [3, 4]
     ];
     if (cfg.stage >= 2) {
-      eCoords.push([2, 5], [4, 5]);
+      eCoords.push([2, 5], [3, 5]);
     }
     for (const c of eCoords) {
       const t = tileAtColRow(c[0], c[1]);
@@ -621,7 +632,7 @@
       { pos: [3, 4], idx: 0 }, // melee outpost
       { pos: [2, 5], idx: 1 }, // Stage 2+ forward ranged
       { pos: [3, 3], idx: 2 }, // Stage 4+ mid support tower/ranged
-      { pos: [4, 5], idx: 0 }  // flank melee
+      { pos: [3, 5], idx: 0 }  // flank melee
     ];
     const starterCount = Math.min(starters.length, cfg.starters);
     for (let i = 0; i < starterCount; i++) {
@@ -663,9 +674,12 @@
       return race.units.find((u) => u.kind === 'mine');
     }
     if (state.totalSummons === 1) {
-      return race.units.find((u) => u.kind === 'ranged') || race.units[2];
+      return race.units.find((u) => u.kind === 'melee') || race.units[1];
     }
     if (state.totalSummons === 2) {
+      return race.units.find((u) => u.kind === 'ranged') || race.units[2];
+    }
+    if (state.totalSummons === 3) {
       return race.units.find((u) => u.kind === 'tower') || race.units[3];
     }
     if (state.totalSummons === 4) {
@@ -704,8 +718,8 @@
     let totalW = 0;
     const weighted = pool.map((u) => {
       let w = u.weight;
-      if (preferDefense && (u.kind === 'tower' || u.kind === 'ranged')) w *= 1.55;
-      else if (u.kind === 'ranged' || u.kind === 'tower' || u.kind === 'siege') w *= 1.25;
+      if (preferDefense && (u.kind === 'tower' || u.kind === 'ranged')) w *= 1.45;
+      else if (u.kind === 'melee' || u.kind === 'ranged') w *= 1.28;
       totalW += w;
       return { u, w };
     });
@@ -715,6 +729,13 @@
       if (roll <= 0) return item.u;
     }
     return pool[0];
+  }
+
+  function hasAdjacentOwnedHex(tile, team) {
+    for (const nb of getNeighbors(tile)) {
+      if (nb.owner === team) return true;
+    }
+    return false;
   }
 
   function flipTileTo(tile, newOwner) {
@@ -729,38 +750,39 @@
       if (prev === 'player') state.redFlips++;
       spawnBurst(tile.x, tile.y, '#ff4d4d', 10, 54, true);
       SFX.redFlip();
+    } else if (newOwner === 'neutral') {
+      spawnBurst(tile.x, tile.y, '#a7f3d0', 5, 36, false);
     }
     return true;
   }
 
-  function claimEnemyFrontierHex(fromTile, allowEmptyPlayer) {
-    const pCit = tileAtColRow(1, 9);
-    const matches = (nb) => {
-      if (nb.unit) return false;
-      if (nb.owner === 'neutral') return true;
-      if (allowEmptyPlayer && nb.owner === 'player') return true;
-      return false;
-    };
+  // Anti-softlock safeguard ONLY: if a team has 0 empty friendly hexes AND 0 mobile units alive,
+  // allow claiming 1 directly adjacent empty neutral hex so the match can never deadlock.
+  function tryAntiSoftlockClaim(team) {
+    let emptyFriendly = 0;
+    let mobileAlive = 0;
+    for (const t of state.tiles) {
+      if (t.owner === team && !t.unit) emptyFriendly++;
+      if (t.unit && t.unit.team === team && t.unit.canMove) mobileAlive++;
+    }
+    if (emptyFriendly > 0 || mobileAlive > 0) return null;
 
-    let cands = fromTile ? getNeighbors(fromTile).filter(matches) : [];
-    if (cands.length === 0) {
-      const seen = new Set();
-      for (const et of state.tiles) {
-        if (et.owner !== 'enemy') continue;
-        for (const nb of getNeighbors(et)) {
-          if (matches(nb) && !seen.has(nb.key)) {
-            seen.add(nb.key);
-            cands.push(nb);
-          }
+    const oppCit = team === 'player' ? tileAtColRow(4, 1) : tileAtColRow(1, 9);
+    const cands = [];
+    const seen = new Set();
+    for (const t of state.tiles) {
+      if (t.owner !== team) continue;
+      for (const nb of getNeighbors(t)) {
+        if (nb.owner === 'neutral' && !nb.unit && !seen.has(nb.key)) {
+          seen.add(nb.key);
+          cands.push(nb);
         }
       }
     }
-    if (cands.length > 0) {
-      cands.sort((a, b) => hexDist(a, pCit) - hexDist(b, pCit));
-      flipTileTo(cands[0], 'enemy');
-      return cands[0];
-    }
-    return null;
+    if (cands.length === 0) return null;
+    cands.sort((a, b) => hexDist(a, oppCit) - hexDist(b, oppCit));
+    flipTileTo(cands[0], team);
+    return cands[0];
   }
 
   function trySummonOnTile(tile) {
@@ -780,26 +802,7 @@
     spawnBurst(tile.x, tile.y - 6, '#ffe066', 10, 58, true);
     addFloatingText(tile.x, tile.y - 22, unit.name, '#ffe885', 12);
 
-    if (unit.kind !== 'mine') {
-      const target = tileAtColRow(4, 1);
-      let cands = getNeighbors(tile).filter((nb) => nb.owner === 'neutral' && !nb.unit);
-      if (cands.length === 0) {
-        const seen = new Set();
-        for (const pt of state.tiles) {
-          if (pt.owner !== 'player') continue;
-          for (const nb of getNeighbors(pt)) {
-            if (nb.owner === 'neutral' && !nb.unit && !seen.has(nb.key)) {
-              seen.add(nb.key);
-              cands.push(nb);
-            }
-          }
-        }
-      }
-      if (cands.length > 0) {
-        cands.sort((a, b) => hexDist(a, target) - hexDist(b, target));
-        flipTileTo(cands[0], 'player');
-      }
-    }
+    // Territory expands naturally via marching soldiers stepping onto hexes
 
     checkSynergyToast();
     updateHud();
@@ -827,22 +830,7 @@
     SFX.upgrade();
     spawnBurst(tile.x, tile.y - 8, '#fde047', 14, 70, true);
     addFloatingText(tile.x, tile.y - 26, '★' + u.star + ' 升星!', '#ffe066', 14);
-    const eCit = tileAtColRow(4, 1);
-    const frontier = [];
-    const seen = new Set();
-    for (const pt of state.tiles) {
-      if (pt.owner !== 'player') continue;
-      for (const nb of getNeighbors(pt)) {
-        if ((nb.owner === 'neutral' || (nb.owner === 'enemy' && !nb.unit)) && !nb.unit && !seen.has(nb.key)) {
-          seen.add(nb.key);
-          frontier.push(nb);
-        }
-      }
-    }
-    if (frontier.length > 0) {
-      frontier.sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
-      flipTileTo(frontier[0], 'player');
-    }
+    tryAntiSoftlockClaim('player');
     updateHud();
     return true;
   }
@@ -869,7 +857,7 @@
 
     spawnBurst(tile.x, tile.y - 8, '#ff5252', 12, 64, true);
     addFloatingText(tile.x, tile.y - 24, '敌军 ★' + u.star + '!', '#fca5a5', 13);
-    claimEnemyFrontierHex(tile, true);
+    tryAntiSoftlockClaim('enemy');
     return true;
   }
 
@@ -908,6 +896,7 @@
       tx: toTile.x,
       ty: toTile.y - 10,
       targetTile: toTile,
+      targetUid: toTile.unit ? toTile.unit.uid : 0,
       team: unit.team,
       raceId: unit.raceId,
       kind: unit.proj,
@@ -941,12 +930,14 @@
     const eCit = tileAtColRow(4, 1);
     const pCit = tileAtColRow(1, 9);
 
-    // Reclaim 1-2 empty tiles near Enemy Citadel if enemy is boxed in
-    const emptyNearBase = state.tiles
-      .filter((t) => !t.unit && t.owner !== 'enemy' && hexDist(t, eCit) <= 3)
-      .sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
-    for (let k = 0; k < Math.min(waveNum === 2 ? 2 : 1, emptyNearBase.length); k++) {
-      flipTileTo(emptyNearBase[k], 'enemy');
+    // Reclaim 1-2 empty tiles contiguous with Enemy Citadel if enemy is boxed in
+    for (let k = 0; k < (waveNum === 2 ? 2 : 1); k++) {
+      const emptyNearBase = state.tiles
+        .filter((t) => !t.unit && t.owner !== 'enemy' && hexDist(t, eCit) <= 2 && hasAdjacentOwnedHex(t, 'enemy'))
+        .sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
+      if (emptyNearBase.length > 0) {
+        flipTileTo(emptyNearBase[0], 'enemy');
+      }
     }
 
     // Spawn immediate reinforcements on defending/frontline red hexes
@@ -1081,32 +1072,25 @@
       state.gold += bounty;
       addFloatingText(tile.x, tile.y - 28, '+' + bounty + '🪙', '#ffe066', 13);
 
-      // Flip this hex and up to 2 adjacent empty neutral/enemy hexes to Player Blue
-      flipTileTo(tile, 'player');
-      const eCit = tileAtColRow(4, 1);
-      const adj = getNeighbors(tile)
-        .filter((nb) => (nb.owner === 'neutral' || nb.owner === 'enemy') && !nb.unit)
-        .sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
-      for (let i = 0; i < Math.min(2, adj.length); i++) {
-        flipTileTo(adj[i], 'player');
+      // Contiguous kill flip: adjacent to player territory -> flip ONLY this hex;
+      // distant snipe -> clear to neutral (no floating blue islands!)
+      if (hasAdjacentOwnedHex(tile, 'player')) {
+        flipTileTo(tile, 'player');
+      } else {
+        flipTileTo(tile, 'neutral');
       }
 
       tryUndeadSummon(tile, 'player');
       tryUndeadSummon(tile, 'enemy');
     } else {
-      // Player unit died -> TRUE RED TERRITORY COUNTER-PUSH!
       state.playerDeaths++;
       state.enemyGold += state.stageCfg.killBounty;
 
-      flipTileTo(tile, 'enemy');
-      if (state.stageCfg.extraRedFlip > 0) {
-        const pCit = tileAtColRow(1, 9);
-        const adj = getNeighbors(tile)
-          .filter((nb) => (nb.owner === 'neutral' || nb.owner === 'player') && !nb.unit)
-          .sort((a, b) => hexDist(a, pCit) - hexDist(b, pCit));
-        for (let i = 0; i < Math.min(state.stageCfg.extraRedFlip, adj.length); i++) {
-          flipTileTo(adj[i], 'enemy');
-        }
+      // Contiguous kill flip for enemy too
+      if (hasAdjacentOwnedHex(tile, 'enemy')) {
+        flipTileTo(tile, 'enemy');
+      } else {
+        flipTileTo(tile, 'neutral');
       }
 
       tryUndeadSummon(tile, 'player');
@@ -1213,35 +1197,13 @@
       spot.unit = createScaledEnemyUnit(def, eRace.id, cfg, 1);
       spawnBurst(spot.x, spot.y - 6, '#f87171', 8, 48, false);
 
-      // Expand red frontier aggressively toward Player Citadel!
-      // First claim adjacent/frontier neutral hex; if none left, push into empty player hexes!
-      const claimed = claimEnemyFrontierHex(spot, false);
-      if (!claimed) {
-        claimEnemyFrontierHex(spot, true);
-      }
       return;
     }
 
-    // 4. If enemy is at unit cap and has empty red hexes closer to Player Citadel, march a backline combat unit forward!
-    if (emptyRed.length > 0 && enemyTotal >= cfg.maxUnits && !baseUnderThreat) {
-      emptyRed.sort((a, b) => hexDist(a, pCit) - hexDist(b, pCit));
-      const frontSpot = emptyRed[0];
-      const movers = state.tiles
-        .filter((t) => t.unit && t.unit.team === 'enemy' && !t.unit.isCitadel && t.unit.kind !== 'mine' && t.unit.kind !== 'tower')
-        .sort((a, b) => hexDist(b, pCit) - hexDist(a, pCit));
-      if (movers.length > 0 && hexDist(frontSpot, pCit) + 1 < hexDist(movers[0], pCit)) {
-        const mover = movers[0].unit;
-        movers[0].unit = null;
-        mover.spawnAnim = 0.8;
-        frontSpot.unit = mover;
-        spawnBurst(frontSpot.x, frontSpot.y - 6, '#f87171', 7, 42, false);
-        const claimed = claimEnemyFrontierHex(frontSpot, false);
-        if (!claimed) claimEnemyFrontierHex(frontSpot, true);
-        return;
-      }
-    }
+    // 4. Anti-softlock safeguard if enemy has no empty red hexes and no mobile units
+    tryAntiSoftlockClaim('enemy');
 
-    // 5. If enemy is at unit cap and has spare gold, claim frontier & upgrade
+    // 5. If enemy is at unit cap and has spare gold, upgrade frontline defenders
     if (upgradable.length > 0 && state.enemyGold >= 130) {
       upgradable.sort((a, b) => a.unit.star - b.unit.star || hexDist(a, pCit) - hexDist(b, pCit));
       tryUpgradeEnemyTile(upgradable[0], false);
@@ -1301,6 +1263,79 @@
         }
       }
     }
+  }
+
+  function checkBoardConquest() {
+    if (state.phase !== 'playing') return;
+    let enemyLeft = 0;
+    let playerLeft = 0;
+    for (const t of state.tiles) {
+      if (t.owner === 'enemy' || (t.unit && t.unit.team === 'enemy')) enemyLeft++;
+      if (t.owner === 'player' || (t.unit && t.unit.team === 'player')) playerLeft++;
+    }
+    if (enemyLeft === 0) {
+      endMatch(true);
+    } else if (playerLeft === 0) {
+      endMatch(false);
+    }
+  }
+
+  function tryAdvanceSoldier(tile, unit) {
+    const oppCit = unit.team === 'player' ? tileAtColRow(4, 1) : tileAtColRow(1, 9);
+    const goalTile = findNearestEnemyTile(tile, unit.team, 99) || oppCit;
+    if (!goalTile) return false;
+
+    const curDist = hexDist(tile, goalTile);
+    const curCitDist = oppCit ? hexDist(tile, oppCit) : curDist;
+    const freeNeighbors = getNeighbors(tile).filter((nb) => !nb.unit);
+    if (freeNeighbors.length === 0) return false;
+
+    // Prefer neighbors that strictly reduce distance to nearest enemy / enemy citadel
+    let cands = freeNeighbors.filter((nb) => hexDist(nb, goalTile) < curDist);
+
+    // If direct path is congested by allies, allow a non-oscillating flank step onto unclaimed/closer-to-citadel hex
+    if (cands.length === 0) {
+      cands = freeNeighbors.filter((nb) => {
+        if (nb.key === unit.lastTileKey) return false;
+        const dGoal = hexDist(nb, goalTile);
+        const dCit = oppCit ? hexDist(nb, oppCit) : dGoal;
+        return dGoal <= curDist && (dCit < curCitDist || nb.owner !== unit.team);
+      });
+    }
+    if (cands.length === 0) return false;
+
+    cands.sort((a, b) => {
+      const da = hexDist(a, goalTile);
+      const db = hexDist(b, goalTile);
+      if (da !== db) return da - db;
+      // Prefer stepping onto neutral or opponent hexes to paint territory underfoot
+      const expA = a.owner !== unit.team ? 0 : 1;
+      const expB = b.owner !== unit.team ? 0 : 1;
+      if (expA !== expB) return expA - expB;
+      if (oppCit) {
+        return hexDist(a, oppCit) - hexDist(b, oppCit);
+      }
+      return 0;
+    });
+
+    const dest = cands[0];
+    dest.unit = unit;
+    tile.unit = null;
+    unit.lastTileKey = tile.key;
+    unit.moveFromX = tile.x;
+    unit.moveFromY = tile.y;
+    unit.moveProgress = 0;
+    unit.facingAngle = Math.atan2(dest.y - tile.y, dest.x - tile.x);
+    unit.moveTimer = unit.moveCd * (0.92 + Math.random() * 0.16);
+    state.movesCount++;
+
+    // Foot Capture (踩地占格): stepping onto neutral or opponent hex paints it immediately!
+    if (dest.owner !== unit.team) {
+      flipTileTo(dest, unit.team);
+      state.footCaptures++;
+      checkBoardConquest();
+    }
+    return true;
   }
 
   function stepGame(dt) {
@@ -1366,17 +1401,20 @@
     // Player base passive income
     state.gold += 15 * dt;
 
+    state.tickId++;
     const pSyn = getSynergyState('player');
     const eSyn = getSynergyState('enemy');
 
     for (const tile of state.tiles) {
       if (tile.flipAnim > 0) tile.flipAnim = Math.max(0, tile.flipAnim - dt * 2.8);
       const u = tile.unit;
-      if (!u) continue;
+      if (!u || u.lastStepTick === state.tickId) continue;
+      u.lastStepTick = state.tickId;
       if (u.spawnAnim > 0) u.spawnAnim = Math.max(0, u.spawnAnim - dt * 3.5);
       if (u.atkAnim > 0) u.atkAnim = Math.max(0, u.atkAnim - dt * 4.2);
       if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt * 5.0);
       if (u.slowTimer > 0) u.slowTimer = Math.max(0, u.slowTimer - dt);
+      if (u.moveProgress < 1) u.moveProgress = Math.min(1, u.moveProgress + dt / 0.26);
 
       // Gold Mines (both Player & Enemy!)
       if (u.kind === 'mine') {
@@ -1404,27 +1442,40 @@
       let spdMult = u.slowTimer > 0 ? 0.68 : 1.0;
       if (syn.race.id === 'orc' && syn.tier) spdMult *= syn.tier.atkSpeed;
 
-      u.cdTimer -= dt * spdMult;
-      if (u.cdTimer <= 0) {
-        let effRange = u.range;
-        if (syn.race.id === 'human' && syn.tier && (u.kind === 'ranged' || u.kind === 'tower' || u.kind === 'siege')) {
-          effRange += syn.tier.rangeBonus;
-        }
-        const targetTile = findNearestEnemyTile(tile, u.team, effRange);
-        if (targetTile) {
+      let effRange = u.range;
+      if (syn.race.id === 'human' && syn.tier && (u.kind === 'ranged' || u.kind === 'tower' || u.kind === 'siege')) {
+        effRange += syn.tier.rangeBonus;
+      }
+
+      const targetInRange = findNearestEnemyTile(tile, u.team, effRange);
+
+      if (targetInRange) {
+        u.cdTimer -= dt * spdMult;
+        if (u.cdTimer <= 0) {
           u.cdTimer = u.cd;
           u.atkAnim = 1;
-          u.facingAngle = Math.atan2(targetTile.y - tile.y, targetTile.x - tile.x);
+          u.facingAngle = Math.atan2(targetInRange.y - tile.y, targetInRange.x - tile.x);
 
           let effDmg = u.dmg;
           if (syn.race.id === 'human' && syn.tier && (u.kind === 'ranged' || u.kind === 'tower' || u.kind === 'siege')) {
             effDmg *= syn.tier.rangedDmg;
           }
 
-          fireProjectile(tile, targetTile, u, effDmg, false);
+          fireProjectile(tile, targetInRange, u, effDmg, false);
           if (u.team === 'player' && Math.random() < 0.35) SFX.shoot();
-        } else {
-          u.cdTimer = 0.25;
+        }
+      } else {
+        // Keep attack ready as soon as soldier steps into range
+        if (u.cdTimer > 0.12) u.cdTimer = Math.max(0.12, u.cdTimer - dt * spdMult);
+        // Mobile soldiers march forward hex-by-hex when no enemy is in range!
+        if (u.canMove && u.moveProgress >= 1) {
+          u.moveTimer -= dt * (u.slowTimer > 0 ? 0.65 : 1.0);
+          if (u.moveTimer <= 0) {
+            const moved = tryAdvanceSoldier(tile, u);
+            if (!moved) {
+              u.moveTimer = 0.35;
+            }
+          }
         }
       }
     }
@@ -1435,7 +1486,11 @@
       p.progress += dt / p.duration;
       if (p.progress >= 1) {
         state.projectiles.splice(i, 1);
-        const tt = p.targetTile;
+        let tt = p.targetTile;
+        if ((!tt.unit || tt.unit.team === p.team) && p.targetUid) {
+          const movedTarget = getNeighbors(tt).find((nb) => nb.unit && nb.unit.uid === p.targetUid && nb.unit.team !== p.team);
+          if (movedTarget) tt = movedTarget;
+        }
         if (tt.unit && tt.unit.team !== p.team) {
           applyDamage(tt, p.dmg, p.team, p.raceId, p);
         }
