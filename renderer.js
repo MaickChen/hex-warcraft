@@ -888,17 +888,22 @@
     if (!unit.isCitadel && unit.star > 1) {
       const stText = unit.star === 3 ? '★3' : '★2';
       ctx.save();
-      drawRoundRect(ctx, 4 * s, 1 * s, 19, 12, 6);
-      ctx.fillStyle = unit.star === 3 ? '#f59e0b' : '#3b82f6';
+      drawRoundRect(ctx, 4 * s, 1 * s, 20, 12.5, 6);
+      if (unit.team === 'enemy') {
+        ctx.fillStyle = unit.star === 3 ? '#9333ea' : '#dc2626';
+        ctx.strokeStyle = '#fde047';
+      } else {
+        ctx.fillStyle = unit.star === 3 ? '#f59e0b' : '#2563eb';
+        ctx.strokeStyle = '#fff5b8';
+      }
       ctx.fill();
-      ctx.strokeStyle = '#fff5b8';
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.3;
       ctx.stroke();
       ctx.fillStyle = '#fff';
       ctx.font = '900 9px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(stText, 4 * s + 9.5, 1 * s + 6.5);
+      ctx.fillText(stText, 4 * s + 10, 1 * s + 6.8);
       ctx.restore();
     }
 

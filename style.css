@@ -682,3 +682,76 @@ html, body {
   position: relative;
   z-index: 32;
 }
+
+
+/* Stage & Enemy Synergy HUD additions */
+.hud-top-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stage-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 240, 168, 0.85);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
+}
+.stage-pill.stage-1 {
+  background: linear-gradient(180deg, #2fb872 0%, #1d824e 100%);
+  border-color: #a7f3d0;
+}
+.stage-pill.stage-2 {
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  border-color: #bfdbfe;
+}
+.stage-pill.stage-3 {
+  background: linear-gradient(180deg, #f97316 0%, #c2410c 100%);
+  border-color: #fed7aa;
+}
+.stage-pill.stage-4 {
+  background: linear-gradient(180deg, #ef4444 0%, #991b1b 100%);
+  border-color: #fecaca;
+}
+.stage-pill.stage-5 {
+  background: linear-gradient(180deg, #a855f7 0%, #581c87 100%);
+  border-color: #f5d0fe;
+  box-shadow: 0 0 10px rgba(192, 132, 252, 0.55), 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.enemy-synergy-pill {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.86);
+  border: 1.5px solid #fca5a5;
+  color: #fee2e2;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.toast-msg.toast-warn {
+  background: linear-gradient(180deg, rgba(185, 28, 28, 0.96) 0%, rgba(127, 29, 29, 0.96) 100%);
+  border: 2px solid #fde047;
+  color: #fef08a;
+  font-size: 13px;
+  padding: 7px 16px;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0, 0, 0, 0.45);
+  animation: toastWarnPop 2.5s ease forwards;
+}
+
+@keyframes toastWarnPop {
+  0% { opacity: 0; transform: translateY(10px) scale(0.86); }
+  12% { opacity: 1; transform: translateY(0) scale(1.06); }
+  22% { transform: translateY(0) scale(1); }
+  82% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-10px); }
+}

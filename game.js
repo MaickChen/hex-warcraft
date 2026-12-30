@@ -8,6 +8,145 @@
   const COLS = 6;
   const ROWS = 11;
 
+  // Progressive Difficulty Curve (Stage 1 -> Stage 5+)
+  function getStageConfig(stageNum) {
+    const stage = Math.max(1, Math.floor(stageNum || 1));
+    if (stage === 1) {
+      return {
+        stage: 1,
+        tierName: '试炼',
+        tierClass: 'stage-1',
+        hpMult: 0.94,
+        dmgMult: 0.88,
+        citadelHpMult: 1.32,
+        startGold: 85,
+        passiveIncome: 12,
+        mineMult: 0.90,
+        targetMines: 2,
+        maxUnits: 13,
+        thinkInterval: 1.85,
+        extraRedFlip: 0,
+        maxStar: 2,
+        upgradeAfter: 7,
+        upgradeChance: 0.22,
+        wave1Count: 2,
+        wave2Count: 0,
+        costDiscount: 1.0,
+        killBounty: 14,
+        smartPool: false,
+        starters: 3,
+        startWithMine: false
+      };
+    }
+    if (stage === 2) {
+      return {
+        stage: 2,
+        tierName: '激战',
+        tierClass: 'stage-2',
+        hpMult: 1.00,
+        dmgMult: 0.92,
+        citadelHpMult: 1.42,
+        startGold: 95,
+        passiveIncome: 14,
+        mineMult: 0.95,
+        targetMines: 2,
+        maxUnits: 12,
+        thinkInterval: 1.75,
+        extraRedFlip: 1,
+        maxStar: 2,
+        upgradeAfter: 6,
+        upgradeChance: 0.28,
+        wave1Count: 3,
+        wave2Count: 2,
+        costDiscount: 0.96,
+        killBounty: 18,
+        smartPool: true,
+        starters: 4,
+        startWithMine: false
+      };
+    }
+    if (stage === 3) {
+      return {
+        stage: 3,
+        tierName: '强敌',
+        tierClass: 'stage-3',
+        hpMult: 1.12,
+        dmgMult: 1.02,
+        citadelHpMult: 1.60,
+        startGold: 120,
+        passiveIncome: 17,
+        mineMult: 1.05,
+        targetMines: 2,
+        maxUnits: 14,
+        thinkInterval: 1.45,
+        extraRedFlip: 1,
+        maxStar: 2,
+        upgradeAfter: 5,
+        upgradeChance: 0.36,
+        wave1Count: 3,
+        wave2Count: 3,
+        costDiscount: 0.92,
+        killBounty: 22,
+        smartPool: true,
+        starters: 4,
+        startWithMine: true
+      };
+    }
+    if (stage === 4) {
+      return {
+        stage: 4,
+        tierName: '精英',
+        tierClass: 'stage-4',
+        hpMult: 1.24,
+        dmgMult: 1.12,
+        citadelHpMult: 1.80,
+        startGold: 145,
+        passiveIncome: 21,
+        mineMult: 1.18,
+        targetMines: 3,
+        maxUnits: 16,
+        thinkInterval: 1.20,
+        extraRedFlip: 2,
+        maxStar: 3,
+        upgradeAfter: 5,
+        upgradeChance: 0.44,
+        wave1Count: 3,
+        wave2Count: 4,
+        costDiscount: 0.88,
+        killBounty: 26,
+        smartPool: true,
+        starters: 5,
+        startWithMine: true
+      };
+    }
+    const extra = stage - 5;
+    return {
+      stage,
+      tierName: '地狱',
+      tierClass: 'stage-5',
+      hpMult: +(1.36 + extra * 0.10).toFixed(2),
+      dmgMult: +(1.22 + extra * 0.09).toFixed(2),
+      citadelHpMult: +(2.00 + extra * 0.20).toFixed(2),
+      startGold: 170 + extra * 30,
+      passiveIncome: 25 + extra * 4,
+      mineMult: +(1.28 + extra * 0.08).toFixed(2),
+      targetMines: 3,
+      maxUnits: Math.min(22, 18 + extra),
+      thinkInterval: Math.max(0.72, +(1.00 - extra * 0.06).toFixed(2)),
+      extraRedFlip: 2,
+      maxStar: 3,
+      upgradeAfter: 4,
+      upgradeChance: 0.50,
+      wave1Count: 4,
+      wave2Count: 4,
+      costDiscount: 0.84,
+      killBounty: 30 + extra * 3,
+      smartPool: true,
+      starters: 5,
+      startWithMine: true
+    };
+  }
+
   // Web Audio lightweight synthesizer
   const SFX = {
     ctx: null,
@@ -46,9 +185,18 @@
     shoot() { this.tone(300 + Math.random() * 120, 0.05, 'square', 0.025, 160); },
     hit() { this.tone(140, 0.06, 'sawtooth', 0.03, 70); },
     flip() { this.tone(480, 0.12, 'sine', 0.07, 680); },
+    redFlip() { this.tone(240, 0.14, 'sawtooth', 0.05, 140); },
+    warn() {
+      this.tone(220, 0.22, 'sawtooth', 0.10, 180);
+      setTimeout(() => this.tone(280, 0.28, 'sawtooth', 0.11, 160), 180);
+    },
     victory() {
       const notes = [523, 659, 784, 1046];
       notes.forEach((n, i) => setTimeout(() => this.tone(n, 0.22, 'triangle', 0.12), i * 110));
+    },
+    defeat() {
+      const notes = [330, 294, 247, 196];
+      notes.forEach((n, i) => setTimeout(() => this.tone(n, 0.25, 'sawtooth', 0.08), i * 130));
     }
   };
 
@@ -89,13 +237,23 @@
     playerRaceId: 'human',
     enemyRaceId: 'orc',
     phase: 'title', // title | playing | paused | victory | defeat
+    currentStage: 1,
+    retryStage: null,
+    stageCfg: getStageConfig(1),
     autoBuy: false,
     autoTimer: 0,
     elapsed: 0,
     gold: 160,
+    enemyGold: 115,
     totalSummons: 0,
     totalDamage: 0,
     kills: 0,
+    playerDeaths: 0,
+    redFlips: 0,
+    enemyUpgrades: 0,
+    counterWavesTriggered: 0,
+    counterWave65: false,
+    counterWave30: false,
     tiles: [],
     sortedTiles: [],
     tileMap: new Map(),
@@ -106,7 +264,7 @@
     particles: [],
     floatingTexts: [],
     shake: 0,
-    enemySpawnTimer: 3.6,
+    enemyDecisionTimer: 1.4,
     fireworkTimer: 0,
     lastSynergyLv: 0,
     nextUid: 1,
@@ -117,10 +275,26 @@
         if (t.unit && t.unit.team === 'player' && !t.unit.isCitadel) alive++;
       }
       if (alive < 2) return 25;
-      if (alive < 5) return 50;
-      if (alive < 10) return 75;
-      if (alive < 16) return 100;
-      return 125;
+      if (alive < 4) return 45;
+      if (alive < 7) return 70;
+      if (alive < 11) return 100;
+      if (alive < 15) return 140;
+      if (alive < 20) return 180;
+      return 230;
+    },
+
+    getEnemyDeployCost() {
+      let alive = 0;
+      for (const t of this.tiles) {
+        if (t.unit && t.unit.team === 'enemy' && !t.unit.isCitadel && t.unit.kind !== 'mine') alive++;
+      }
+      let base = 55;
+      if (alive < 4) base = 45;
+      else if (alive < 7) base = 65;
+      else if (alive < 11) base = 90;
+      else if (alive < 15) base = 120;
+      else base = 155;
+      return Math.round(base * (this.stageCfg ? this.stageCfg.costDiscount : 1));
     },
 
     countEmptyPlayerHexes() {
@@ -143,6 +317,7 @@
     btnPause: document.getElementById('btn-pause'),
     btnInfo: document.getElementById('btn-info'),
     btnSound: document.getElementById('btn-sound'),
+    stagePill: document.getElementById('stage-pill'),
     playerEmblem: document.getElementById('player-emblem'),
     playerRaceLabel: document.getElementById('player-race-label'),
     playerHexCount: document.getElementById('player-hex-count'),
@@ -152,6 +327,8 @@
     enemyHexCount: document.getElementById('enemy-hex-count'),
     enemyHpBar: document.getElementById('enemy-hp-bar'),
     synergyText: document.getElementById('synergy-text'),
+    enemySynergyPill: document.getElementById('enemy-synergy-pill'),
+    enemySynergyText: document.getElementById('enemy-synergy-text'),
     streakPill: document.getElementById('streak-pill'),
     streakNum: document.getElementById('streak-num'),
     goldValue: document.getElementById('gold-value'),
@@ -162,6 +339,7 @@
     btnAuto: document.getElementById('btn-auto'),
     raceModal: document.getElementById('race-modal'),
     raceGrid: document.getElementById('race-grid'),
+    startStageVal: document.getElementById('start-stage-val'),
     startStreakVal: document.getElementById('start-streak-val'),
     btnStartGame: document.getElementById('btn-start-game'),
     infoModal: document.getElementById('info-modal'),
@@ -187,12 +365,12 @@
   const fxCtx = fxCanvas ? fxCanvas.getContext('2d') : null;
   const fireworks = [];
 
-  function showToast(msg) {
+  function showToast(msg, isWarn) {
     const el = document.createElement('div');
-    el.className = 'toast-msg';
+    el.className = 'toast-msg' + (isWarn ? ' toast-warn' : '');
     el.textContent = msg;
     dom.toastLayer.appendChild(el);
-    setTimeout(() => el.remove(), 1950);
+    setTimeout(() => el.remove(), isWarn ? 2550 : 1950);
   }
 
   function addFloatingText(x, y, text, color, size) {
@@ -265,6 +443,28 @@
       facingAngle: team === 'player' ? -Math.PI / 4 : (3 * Math.PI) / 4,
       animOffset: Math.random() * 6.28
     };
+  }
+
+  function createScaledEnemyUnit(def, raceId, cfg, starLevel) {
+    const u = createUnitFromDef(def, 'enemy', raceId, false);
+    if (u.kind !== 'mine') {
+      u.hp = Math.round(u.hp * cfg.hpMult);
+      u.maxHp = u.hp;
+      u.dmg = Math.round(u.dmg * cfg.dmgMult);
+    } else {
+      u.hp = Math.round(u.hp * Math.max(1, cfg.hpMult * 0.95));
+      u.maxHp = u.hp;
+    }
+    const targetStar = Math.min(cfg.maxStar, starLevel || 1);
+    while (u.star < targetStar) {
+      u.star++;
+      const hpM = u.star === 2 ? 1.62 : 1.52;
+      const dmgM = u.star === 2 ? 1.50 : 1.45;
+      u.maxHp = Math.round(u.maxHp * hpM);
+      u.hp = u.maxHp;
+      u.dmg = Math.round(u.dmg * dmgM);
+    }
+    return u;
   }
 
   function buildBoard() {
@@ -343,25 +543,38 @@
     return state.tileMap.get(q + ',' + r) || null;
   }
 
-  function initMatch() {
+  function initMatch(overrideStage) {
+    const stageNum = overrideStage || state.retryStage || (state.save.winStreak + 1);
+    state.retryStage = null;
+    state.currentStage = stageNum;
+    state.stageCfg = getStageConfig(stageNum);
+
     state.enemyRaceId = pickEnemyRace(state.playerRaceId, state.save.matchesPlayed);
     state.elapsed = 0;
-    state.gold = 160;
+    state.gold = 155;
+    state.enemyGold = state.stageCfg.startGold;
     state.totalSummons = 0;
     state.totalDamage = 0;
     state.kills = 0;
+    state.playerDeaths = 0;
+    state.redFlips = 0;
+    state.enemyUpgrades = 0;
+    state.counterWavesTriggered = 0;
+    state.counterWave65 = false;
+    state.counterWave30 = false;
     state.projectiles = [];
     state.particles = [];
     state.floatingTexts = [];
     state.shake = 0;
     state.autoTimer = 0;
-    state.enemySpawnTimer = 3.8;
+    state.enemyDecisionTimer = Math.min(1.1, state.stageCfg.thinkInterval);
     state.lastSynergyLv = 0;
 
     buildBoard();
 
     const pRace = RACES[state.playerRaceId];
     const eRace = RACES[state.enemyRaceId];
+    const cfg = state.stageCfg;
 
     // Player starting territory (bottom-left)
     const pCoords = [
@@ -374,39 +587,51 @@
     const pCitTile = tileAtColRow(1, 9);
     pCitTile.unit = createUnitFromDef(pRace.citadel, 'player', pRace.id, true);
 
-    // Enemy starting territory (top-right + forward outposts near mid so fights start fast!)
+    // Enemy starting territory (top-right + forward outposts scaling with stage)
     const eCoords = [
       [4, 1], [3, 1], [5, 1], [3, 0], [4, 0], [4, 2], [5, 2], [3, 2],
-      [3, 4], [2, 5], [4, 5]
+      [3, 3], [3, 4]
     ];
+    if (cfg.stage >= 2) {
+      eCoords.push([2, 5], [4, 5]);
+    }
     for (const c of eCoords) {
       const t = tileAtColRow(c[0], c[1]);
       if (t) t.owner = 'enemy';
     }
 
     const eCitTile = tileAtColRow(4, 1);
-    const streakScale = 1 + Math.min(state.save.winStreak, 8) * 0.08;
-    const eCitDef = Object.assign({}, eRace.citadel, { hp: Math.round(eRace.citadel.hp * 1.3 * streakScale) });
+    const eCitDef = Object.assign({}, eRace.citadel, { hp: Math.round(eRace.citadel.hp * cfg.citadelHpMult) });
     eCitTile.unit = createUnitFromDef(eCitDef, 'enemy', eRace.id, true);
 
-    // Place 4 initial enemy defenders/outposts
+    // Place initial enemy backline mine on Stage 3+
+    const eMineDef = eRace.units.find((u) => u.kind === 'mine');
+    if (cfg.startWithMine && eMineDef) {
+      const mTile = tileAtColRow(4, 0);
+      if (mTile && !mTile.unit) {
+        mTile.unit = createScaledEnemyUnit(eMineDef, eRace.id, cfg, 1);
+      }
+    }
+
+    // Place initial enemy defenders/outposts
     const ePool = eRace.units.filter((u) => u.kind !== 'mine');
     const starters = [
       { pos: [3, 2], idx: 2 }, // inner tower/ranged
       { pos: [4, 2], idx: 3 }, // inner siege/tower
       { pos: [3, 4], idx: 0 }, // melee outpost
-      { pos: [2, 5], idx: 1 }, // forward ranged
+      { pos: [2, 5], idx: 1 }, // Stage 2+ forward ranged
+      { pos: [3, 3], idx: 2 }, // Stage 4+ mid support tower/ranged
       { pos: [4, 5], idx: 0 }  // flank melee
     ];
-    for (const st of starters) {
+    const starterCount = Math.min(starters.length, cfg.starters);
+    for (let i = 0; i < starterCount; i++) {
+      const st = starters[i];
       const t = tileAtColRow(st.pos[0], st.pos[1]);
       const def = ePool[st.idx % ePool.length];
-      if (t && def) {
-        const u = createUnitFromDef(def, 'enemy', eRace.id, false);
-        u.hp = Math.round(u.hp * 0.92 * streakScale);
-        u.maxHp = u.hp;
-        u.dmg = Math.round(u.dmg * 0.78);
-        t.unit = u;
+      if (t && def && !t.unit) {
+        // On Stage 4+, inner tower starts at ★2
+        const initStar = (cfg.stage >= 4 && i === 0) ? 2 : 1;
+        t.unit = createScaledEnemyUnit(def, eRace.id, cfg, initStar);
       }
     }
 
@@ -434,7 +659,6 @@
   }
 
   function rollBlindBoxUnit(race) {
-    // Smart early guarantee so first 3 taps feel great: 1 mine + 2 combat units
     if (state.totalSummons === 0) {
       return race.units.find((u) => u.kind === 'mine');
     }
@@ -448,7 +672,6 @@
       return race.units.find((u) => u.kind === 'mine');
     }
 
-    // Count existing mines to avoid flooding too many mines
     let mines = 0;
     for (const t of state.tiles) {
       if (t.unit && t.unit.team === 'player' && t.unit.kind === 'mine') mines++;
@@ -458,8 +681,8 @@
     const weighted = race.units.map((u) => {
       let w = u.weight;
       if (u.kind === 'mine') {
-        if (mines >= 5) w = 4;
-        else if (mines >= 3) w = 12;
+        if (mines >= 4) w = 3;
+        else if (mines >= 3) w = 10;
       }
       totalW += w;
       return { u, w };
@@ -473,13 +696,71 @@
     return race.units[0];
   }
 
+  function pickEnemyCombatDef(eRace, cfg, preferDefense) {
+    const pool = eRace.units.filter((u) => u.kind !== 'mine');
+    if (!cfg.smartPool) {
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    let totalW = 0;
+    const weighted = pool.map((u) => {
+      let w = u.weight;
+      if (preferDefense && (u.kind === 'tower' || u.kind === 'ranged')) w *= 1.55;
+      else if (u.kind === 'ranged' || u.kind === 'tower' || u.kind === 'siege') w *= 1.25;
+      totalW += w;
+      return { u, w };
+    });
+    let roll = Math.random() * totalW;
+    for (const item of weighted) {
+      roll -= item.w;
+      if (roll <= 0) return item.u;
+    }
+    return pool[0];
+  }
+
   function flipTileTo(tile, newOwner) {
-    if (tile.owner === newOwner) return;
+    if (!tile || tile.owner === newOwner) return false;
+    const prev = tile.owner;
     tile.owner = newOwner;
     tile.flipAnim = 1;
-    const col = newOwner === 'player' ? '#7dd3fc' : '#f87171';
-    spawnBurst(tile.x, tile.y, col, 7, 45, true);
-    if (newOwner === 'player') SFX.flip();
+    if (newOwner === 'player') {
+      spawnBurst(tile.x, tile.y, '#7dd3fc', 7, 45, true);
+      SFX.flip();
+    } else if (newOwner === 'enemy') {
+      if (prev === 'player') state.redFlips++;
+      spawnBurst(tile.x, tile.y, '#ff4d4d', 10, 54, true);
+      SFX.redFlip();
+    }
+    return true;
+  }
+
+  function claimEnemyFrontierHex(fromTile, allowEmptyPlayer) {
+    const pCit = tileAtColRow(1, 9);
+    const matches = (nb) => {
+      if (nb.unit) return false;
+      if (nb.owner === 'neutral') return true;
+      if (allowEmptyPlayer && nb.owner === 'player') return true;
+      return false;
+    };
+
+    let cands = fromTile ? getNeighbors(fromTile).filter(matches) : [];
+    if (cands.length === 0) {
+      const seen = new Set();
+      for (const et of state.tiles) {
+        if (et.owner !== 'enemy') continue;
+        for (const nb of getNeighbors(et)) {
+          if (matches(nb) && !seen.has(nb.key)) {
+            seen.add(nb.key);
+            cands.push(nb);
+          }
+        }
+      }
+    }
+    if (cands.length > 0) {
+      cands.sort((a, b) => hexDist(a, pCit) - hexDist(b, pCit));
+      flipTileTo(cands[0], 'enemy');
+      return cands[0];
+    }
+    return null;
   }
 
   function trySummonOnTile(tile) {
@@ -499,7 +780,6 @@
     spawnBurst(tile.x, tile.y - 6, '#ffe066', 10, 58, true);
     addFloatingText(tile.x, tile.y - 22, unit.name, '#ffe885', 12);
 
-    // Frontier expansion when deploying a combat unit: claim 1 neutral hex bordering player territory toward Enemy Citadel
     if (unit.kind !== 'mine') {
       const target = tileAtColRow(4, 1);
       let cands = getNeighbors(tile).filter((nb) => nb.owner === 'neutral' && !nb.unit);
@@ -531,7 +811,7 @@
     if (!tile || !tile.unit || tile.unit.team !== 'player' || tile.unit.isCitadel) return false;
     const u = tile.unit;
     if (u.star >= 3) return false;
-    const cost = u.star === 1 ? 120 : 260;
+    const cost = u.star === 1 ? 120 : 250;
     if (state.gold < cost) return false;
 
     state.gold -= cost;
@@ -541,7 +821,7 @@
     u.maxHp = Math.round(u.maxHp * hpMult);
     u.hp = u.maxHp;
     u.dmg = Math.round(u.dmg * dmgMult);
-    if (u.kind === 'mine') u.income = Math.round(u.income * 1.7);
+    if (u.kind === 'mine') u.income = Math.round(u.income * 1.65);
     u.spawnAnim = 1;
 
     SFX.upgrade();
@@ -564,6 +844,32 @@
       flipTileTo(frontier[0], 'player');
     }
     updateHud();
+    return true;
+  }
+
+  function tryUpgradeEnemyTile(tile, freeUpgrade) {
+    if (!tile || !tile.unit || tile.unit.team !== 'enemy' || tile.unit.isCitadel || tile.unit.kind === 'mine') return false;
+    const u = tile.unit;
+    const cfg = state.stageCfg;
+    if (u.star >= cfg.maxStar) return false;
+    const cost = Math.round((u.star === 1 ? 115 : 235) * cfg.costDiscount);
+    if (!freeUpgrade) {
+      if (state.enemyGold < cost) return false;
+      state.enemyGold -= cost;
+    }
+
+    u.star++;
+    const hpMult = u.star === 2 ? 1.62 : 1.52;
+    const dmgMult = u.star === 2 ? 1.50 : 1.45;
+    u.maxHp = Math.round(u.maxHp * hpMult);
+    u.hp = u.maxHp;
+    u.dmg = Math.round(u.dmg * dmgMult);
+    u.spawnAnim = 1;
+    state.enemyUpgrades++;
+
+    spawnBurst(tile.x, tile.y - 8, '#ff5252', 12, 64, true);
+    addFloatingText(tile.x, tile.y - 24, '敌军 ★' + u.star + '!', '#fca5a5', 13);
+    claimEnemyFrontierHex(tile, true);
     return true;
   }
 
@@ -617,11 +923,70 @@
     });
   }
 
+  function triggerCounterWave(waveNum) {
+    const eRace = RACES[state.enemyRaceId];
+    const cfg = state.stageCfg;
+    const count = waveNum === 1 ? cfg.wave1Count : cfg.wave2Count;
+    if (count <= 0) return;
+
+    state.counterWavesTriggered++;
+    state.shake = Math.min(1.2, state.shake + 0.65);
+    SFX.warn();
+
+    const msg = waveNum === 1
+      ? ('⚠️ ' + eRace.icon + ' ' + eRace.name + '发起反扑！')
+      : ('🔥 ' + eRace.icon + ' ' + eRace.name + '决死反扑！');
+    showToast(msg, true);
+
+    const eCit = tileAtColRow(4, 1);
+    const pCit = tileAtColRow(1, 9);
+
+    // Reclaim 1-2 empty tiles near Enemy Citadel if enemy is boxed in
+    const emptyNearBase = state.tiles
+      .filter((t) => !t.unit && t.owner !== 'enemy' && hexDist(t, eCit) <= 3)
+      .sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
+    for (let k = 0; k < Math.min(waveNum === 2 ? 2 : 1, emptyNearBase.length); k++) {
+      flipTileTo(emptyNearBase[k], 'enemy');
+    }
+
+    // Spawn immediate reinforcements on defending/frontline red hexes
+    let spawned = 0;
+    const emptyRed = state.tiles
+      .filter((t) => t.owner === 'enemy' && !t.unit)
+      .sort((a, b) => {
+        // Prioritize defending close to citadel & frontline
+        const scoreA = hexDist(a, eCit) * 0.6 + hexDist(a, pCit) * 0.4;
+        const scoreB = hexDist(b, eCit) * 0.6 + hexDist(b, pCit) * 0.4;
+        return scoreA - scoreB;
+      });
+
+    for (let i = 0; i < count && i < emptyRed.length; i++) {
+      const spot = emptyRed[i];
+      const def = pickEnemyCombatDef(eRace, cfg, true);
+      const star = (waveNum === 2 && cfg.stage >= 3) ? 2 : 1;
+      spot.unit = createScaledEnemyUnit(def, eRace.id, cfg, star);
+      spawnBurst(spot.x, spot.y - 6, '#ff4d4d', 12, 62, true);
+      addFloatingText(spot.x, spot.y - 22, '援军!', '#fca5a5', 12);
+      spawned++;
+    }
+
+    // Any leftover wave quota immediately star-ups existing defenders!
+    const leftover = Math.max(waveNum === 2 ? 1 : 0, count - spawned);
+    if (leftover > 0) {
+      const defenders = state.tiles
+        .filter((t) => t.unit && t.unit.team === 'enemy' && !t.unit.isCitadel && t.unit.kind !== 'mine' && t.unit.star < cfg.maxStar)
+        .sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
+      for (let i = 0; i < Math.min(leftover, defenders.length); i++) {
+        tryUpgradeEnemyTile(defenders[i], true);
+      }
+    }
+  }
+
   function applyDamage(targetTile, rawDmg, attackerTeam, attackerRaceId, projMeta) {
     const target = targetTile.unit;
     if (!target || target.team === attackerTeam) return;
 
-    // Night Elf dodge synergy
+    // Night Elf dodge synergy (works for both player and enemy!)
     const defSyn = getSynergyState(target.team);
     if (defSyn.race.id === 'nightelf' && defSyn.tier && defSyn.tier.dodge && !target.isCitadel) {
       if (Math.random() < defSyn.tier.dodge) {
@@ -655,8 +1020,20 @@
       : '#ff8a8a';
     addFloatingText(targetTile.x, targetTile.y - 18, '-' + finalDmg, txtColor, isCrit ? 15 : 12);
 
-    if (target.isCitadel && finalDmg >= 60) {
-      state.shake = Math.min(1, state.shake + 0.35);
+    if (target.isCitadel && finalDmg >= 55) {
+      state.shake = Math.min(1, state.shake + 0.32);
+    }
+
+    // Check Enemy Citadel Counter-Push Wave thresholds
+    if (target.isCitadel && target.team === 'enemy' && target.hp > 0) {
+      const ratio = target.hp / target.maxHp;
+      if (!state.counterWave65 && ratio <= 0.65) {
+        state.counterWave65 = true;
+        triggerCounterWave(1);
+      } else if (!state.counterWave30 && ratio <= 0.30 && state.stageCfg.wave2Count > 0) {
+        state.counterWave30 = true;
+        triggerCounterWave(2);
+      }
     }
 
     if (target.hp <= 0) {
@@ -669,11 +1046,14 @@
     if (syn.race.id !== 'undead' || !syn.tier) return;
     if (Math.random() > syn.tier.summonChance) return;
 
-    const owner = team;
-    const cands = getNeighbors(nearTile).filter((nb) => nb.owner === owner && !nb.unit);
+    const cands = getNeighbors(nearTile).filter((nb) => nb.owner === team && !nb.unit);
     if (cands.length > 0) {
       const spot = cands[Math.floor(Math.random() * cands.length)];
-      spot.unit = createUnitFromDef(SKELETON_UNIT, team, 'undead', false);
+      if (team === 'enemy') {
+        spot.unit = createScaledEnemyUnit(SKELETON_UNIT, 'undead', state.stageCfg, 1);
+      } else {
+        spot.unit = createUnitFromDef(SKELETON_UNIT, 'player', 'undead', false);
+      }
       spawnBurst(spot.x, spot.y - 6, '#4ade80', 8, 45, false);
       addFloatingText(spot.x, spot.y - 20, '召唤骷髅!', '#86efac', 11);
     }
@@ -684,7 +1064,7 @@
     if (!dead) return;
     tile.unit = null;
 
-    spawnBurst(tile.x, tile.y - 6, dead.team === 'enemy' ? '#ff9f43' : '#60a5fa', 14, 72, true);
+    spawnBurst(tile.x, tile.y - 6, dead.team === 'enemy' ? '#ff9f43' : '#ef4444', 14, 72, true);
     SFX.hit();
 
     if (dead.isCitadel) {
@@ -695,68 +1075,177 @@
 
     if (dead.team === 'enemy') {
       state.kills++;
-      const bounty = dead.kind === 'tower' ? 65 : dead.kind === 'siege' ? 60 : 40;
+      const bounty = dead.kind === 'tower' ? 42
+        : dead.kind === 'siege' ? 38
+        : (dead.kind === 'mine' || dead.id === 'ud_skeleton') ? 16 : 26;
       state.gold += bounty;
       addFloatingText(tile.x, tile.y - 28, '+' + bounty + '🪙', '#ffe066', 13);
 
-      // Flip this hex, adjacent neutral hexes, and adjacent empty enemy hexes to Player Blue!
+      // Flip this hex and up to 2 adjacent empty neutral/enemy hexes to Player Blue
       flipTileTo(tile, 'player');
-      for (const nb of getNeighbors(tile)) {
-        if ((nb.owner === 'neutral' || nb.owner === 'enemy') && !nb.unit) {
-          flipTileTo(nb, 'player');
+      const eCit = tileAtColRow(4, 1);
+      const adj = getNeighbors(tile)
+        .filter((nb) => (nb.owner === 'neutral' || nb.owner === 'enemy') && !nb.unit)
+        .sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
+      for (let i = 0; i < Math.min(2, adj.length); i++) {
+        flipTileTo(adj[i], 'player');
+      }
+
+      tryUndeadSummon(tile, 'player');
+      tryUndeadSummon(tile, 'enemy');
+    } else {
+      // Player unit died -> TRUE RED TERRITORY COUNTER-PUSH!
+      state.playerDeaths++;
+      state.enemyGold += state.stageCfg.killBounty;
+
+      flipTileTo(tile, 'enemy');
+      if (state.stageCfg.extraRedFlip > 0) {
+        const pCit = tileAtColRow(1, 9);
+        const adj = getNeighbors(tile)
+          .filter((nb) => (nb.owner === 'neutral' || nb.owner === 'player') && !nb.unit)
+          .sort((a, b) => hexDist(a, pCit) - hexDist(b, pCit));
+        for (let i = 0; i < Math.min(state.stageCfg.extraRedFlip, adj.length); i++) {
+          flipTileTo(adj[i], 'enemy');
         }
       }
+
       tryUndeadSummon(tile, 'player');
-    } else {
-      // Player unit died
-      tryUndeadSummon(tile, 'player');
+      tryUndeadSummon(tile, 'enemy');
     }
 
-    // Check if all enemy tiles are gone
+    // Check total board conquest
     let enemyLeft = 0;
+    let playerLeft = 0;
     for (const t of state.tiles) {
       if (t.owner === 'enemy' || (t.unit && t.unit.team === 'enemy')) enemyLeft++;
+      if (t.owner === 'player' || (t.unit && t.unit.team === 'player')) playerLeft++;
     }
     if (enemyLeft === 0) {
       endMatch(true);
+    } else if (playerLeft === 0) {
+      endMatch(false);
     }
   }
 
   function updateEnemyAI(dt) {
-    state.enemySpawnTimer -= dt;
-    if (state.enemySpawnTimer > 0) return;
+    if (state.phase !== 'playing') return;
+    const cfg = state.stageCfg;
+
+    // Enemy passive income
+    state.enemyGold += cfg.passiveIncome * dt;
+
+    state.enemyDecisionTimer -= dt;
+    if (state.enemyDecisionTimer > 0) return;
+    state.enemyDecisionTimer = cfg.thinkInterval;
 
     const eRace = RACES[state.enemyRaceId];
+    const pCit = tileAtColRow(1, 9);
+    const eCit = tileAtColRow(4, 1);
+
     const emptyRed = state.tiles.filter((t) => t.owner === 'enemy' && !t.unit);
-    let enemyUnits = 0;
+    let enemyCombat = 0;
+    let enemyMines = 0;
+    let enemyTotal = 0;
     for (const t of state.tiles) {
-      if (t.unit && t.unit.team === 'enemy' && !t.unit.isCitadel) enemyUnits++;
-    }
-
-    // Balanced pacing: enemy pushes early, player outscales via mines & synergy
-    const maxEnemyUnits = Math.min(13, 8 + Math.floor(state.save.winStreak / 2));
-    if (emptyRed.length > 0 && enemyUnits < maxEnemyUnits) {
-      const pCit = tileAtColRow(1, 9);
-      emptyRed.sort((a, b) => hexDist(a, pCit) - hexDist(b, pCit));
-      const spot = emptyRed[Math.floor(Math.random() * Math.min(3, emptyRed.length))];
-      const pool = eRace.units.filter((u) => u.kind !== 'mine');
-      const def = pool[Math.floor(Math.random() * pool.length)];
-      const streakScale = 1 + Math.min(state.save.winStreak, 8) * 0.06;
-      const u = createUnitFromDef(def, 'enemy', eRace.id, false);
-      u.hp = Math.round(u.hp * 0.90 * streakScale);
-      u.maxHp = u.hp;
-      u.dmg = Math.round(u.dmg * 0.72 * streakScale);
-      spot.unit = u;
-      spawnBurst(spot.x, spot.y - 6, '#f87171', 7, 45, false);
-
-      // Occasionally claim 1 adjacent neutral hex
-      const nNbs = getNeighbors(spot).filter((nb) => nb.owner === 'neutral' && !nb.unit);
-      if (nNbs.length > 0 && Math.random() < 0.45) {
-        flipTileTo(nNbs[0], 'enemy');
+      if (t.unit && t.unit.team === 'enemy' && !t.unit.isCitadel) {
+        enemyTotal++;
+        if (t.unit.kind === 'mine') enemyMines++;
+        else enemyCombat++;
       }
     }
 
-    state.enemySpawnTimer = Math.max(4.4, 6.2 - state.save.winStreak * 0.15);
+    // Detect if player is threatening Enemy Citadel
+    let baseUnderThreat = false;
+    for (const t of state.tiles) {
+      if (t.unit && t.unit.team === 'player' && !t.unit.isCitadel && hexDist(t, eCit) <= 3) {
+        baseUnderThreat = true;
+        break;
+      }
+    }
+
+    // 1. Build backline Gold Mines early for real enemy economy
+    const mineDef = eRace.units.find((u) => u.kind === 'mine');
+    const mineCost = Math.round(55 * cfg.costDiscount);
+    if (mineDef && !baseUnderThreat && enemyMines < cfg.targetMines && emptyRed.length > 0 && state.enemyGold >= mineCost) {
+      const backline = [...emptyRed].sort((a, b) => hexDist(b, pCit) - hexDist(a, pCit));
+      const spot = backline[0];
+      if (hexDist(spot, pCit) >= 5) {
+        state.enemyGold -= mineCost;
+        spot.unit = createScaledEnemyUnit(mineDef, eRace.id, cfg, 1);
+        spawnBurst(spot.x, spot.y - 6, '#f59e0b', 8, 45, false);
+        addFloatingText(spot.x, spot.y - 20, '敌建金矿', '#fde68a', 11);
+        return;
+      }
+    }
+
+    // 2. Smart Star-Up of frontline / defending units
+    const upgradable = state.tiles.filter(
+      (t) => t.unit && t.unit.team === 'enemy' && !t.unit.isCitadel && t.unit.kind !== 'mine' && t.unit.star < cfg.maxStar
+    );
+    if (upgradable.length > 0) {
+      const shouldTryUpgrade = emptyRed.length === 0 || (enemyCombat >= cfg.upgradeAfter && Math.random() < cfg.upgradeChance);
+      if (shouldTryUpgrade) {
+        upgradable.sort((a, b) => {
+          if (a.unit.star !== b.unit.star) return a.unit.star - b.unit.star;
+          const da = baseUnderThreat ? hexDist(a, eCit) : hexDist(a, pCit);
+          const db = baseUnderThreat ? hexDist(b, eCit) : hexDist(b, pCit);
+          return da - db;
+        });
+        if (tryUpgradeEnemyTile(upgradable[0], false)) {
+          return;
+        }
+      }
+    }
+
+    // 3. Tactical Frontline Combat Deployment + Red Expansion toward Player Citadel
+    const deployCost = state.getEnemyDeployCost();
+    if (emptyRed.length > 0 && enemyTotal < cfg.maxUnits && state.enemyGold >= deployCost) {
+      state.enemyGold -= deployCost;
+      emptyRed.sort((a, b) => {
+        if (baseUnderThreat) {
+          return hexDist(a, eCit) - hexDist(b, eCit);
+        }
+        return hexDist(a, pCit) - hexDist(b, pCit);
+      });
+      const pickPool = Math.min(2, emptyRed.length);
+      const spot = emptyRed[Math.floor(Math.random() * pickPool)];
+      const def = pickEnemyCombatDef(eRace, cfg, baseUnderThreat);
+      spot.unit = createScaledEnemyUnit(def, eRace.id, cfg, 1);
+      spawnBurst(spot.x, spot.y - 6, '#f87171', 8, 48, false);
+
+      // Expand red frontier aggressively toward Player Citadel!
+      // First claim adjacent/frontier neutral hex; if none left, push into empty player hexes!
+      const claimed = claimEnemyFrontierHex(spot, false);
+      if (!claimed) {
+        claimEnemyFrontierHex(spot, true);
+      }
+      return;
+    }
+
+    // 4. If enemy is at unit cap and has empty red hexes closer to Player Citadel, march a backline combat unit forward!
+    if (emptyRed.length > 0 && enemyTotal >= cfg.maxUnits && !baseUnderThreat) {
+      emptyRed.sort((a, b) => hexDist(a, pCit) - hexDist(b, pCit));
+      const frontSpot = emptyRed[0];
+      const movers = state.tiles
+        .filter((t) => t.unit && t.unit.team === 'enemy' && !t.unit.isCitadel && t.unit.kind !== 'mine' && t.unit.kind !== 'tower')
+        .sort((a, b) => hexDist(b, pCit) - hexDist(a, pCit));
+      if (movers.length > 0 && hexDist(frontSpot, pCit) + 1 < hexDist(movers[0], pCit)) {
+        const mover = movers[0].unit;
+        movers[0].unit = null;
+        mover.spawnAnim = 0.8;
+        frontSpot.unit = mover;
+        spawnBurst(frontSpot.x, frontSpot.y - 6, '#f87171', 7, 42, false);
+        const claimed = claimEnemyFrontierHex(frontSpot, false);
+        if (!claimed) claimEnemyFrontierHex(frontSpot, true);
+        return;
+      }
+    }
+
+    // 5. If enemy is at unit cap and has spare gold, claim frontier & upgrade
+    if (upgradable.length > 0 && state.enemyGold >= 130) {
+      upgradable.sort((a, b) => a.unit.star - b.unit.star || hexDist(a, pCit) - hexDist(b, pCit));
+      tryUpgradeEnemyTile(upgradable[0], false);
+    }
   }
 
   function updateAutoBuy(dt) {
@@ -766,11 +1255,25 @@
 
     const cost = state.getBlindBoxCost();
     const emptyBlue = state.tiles.filter((t) => t.owner === 'player' && !t.unit);
+    const eCit = tileAtColRow(4, 1);
+    const pCit = tileAtColRow(1, 9);
+
+    // When summon cost exceeds ★2 upgrade cost (120), mix in frontline upgrades so Auto plays smart too
+    if (cost >= 140 && state.gold >= 120) {
+      const star1Front = state.tiles.filter(
+        (t) => t.unit && t.unit.team === 'player' && !t.unit.isCitadel && t.unit.kind !== 'mine' && t.unit.star === 1
+      );
+      if (star1Front.length > 0 && (emptyBlue.length === 0 || Math.random() < 0.45)) {
+        star1Front.sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
+        if (tryUpgradeTile(star1Front[0])) {
+          state.autoTimer = 0.5;
+          return;
+        }
+      }
+    }
+
     if (emptyBlue.length > 0 && state.gold >= cost) {
-      const eCit = tileAtColRow(4, 1);
-      const pCit = tileAtColRow(1, 9);
       const combatNow = getSynergyState('player').combatCount;
-      // Early: build cohesive cluster near base/mid (ideal dist 3-4 from enemy); once army >= 6, push right into enemy!
       emptyBlue.sort((a, b) => {
         if (state.totalSummons < 2 || state.totalSummons === 4) {
           return hexDist(a, pCit) - hexDist(b, pCit);
@@ -783,17 +1286,15 @@
         return da - db;
       });
       trySummonOnTile(emptyBlue[0]);
-      state.autoTimer = 0.35;
+      state.autoTimer = 0.42;
       return;
     }
 
-    // If no empty blue hexes remain, auto star-up frontline units!
     if (emptyBlue.length === 0) {
       const upgradable = state.tiles.filter(
         (t) => t.unit && t.unit.team === 'player' && !t.unit.isCitadel && t.unit.star < 3
       );
       if (upgradable.length > 0) {
-        const eCit = tileAtColRow(4, 1);
         upgradable.sort((a, b) => a.unit.star - b.unit.star || hexDist(a, eCit) - hexDist(b, eCit));
         if (tryUpgradeTile(upgradable[0])) {
           state.autoTimer = 0.55;
@@ -806,7 +1307,6 @@
     state.elapsed += dt;
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3.5);
 
-    // Update particles & floating texts even during victory fireworks
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const pt = state.particles[i];
       pt.x += pt.vx * dt;
@@ -863,10 +1363,9 @@
 
     if (state.phase !== 'playing') return;
 
-    // Base passive income
-    state.gold += 18 * dt;
+    // Player base passive income
+    state.gold += 15 * dt;
 
-    // Update tile flip anims & units
     const pSyn = getSynergyState('player');
     const eSyn = getSynergyState('enemy');
 
@@ -879,20 +1378,28 @@
       if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt * 5.0);
       if (u.slowTimer > 0) u.slowTimer = Math.max(0, u.slowTimer - dt);
 
-      // Gold Mines
+      // Gold Mines (both Player & Enemy!)
       if (u.kind === 'mine') {
         if (u.team === 'player') {
-          state.gold += u.income * 1.45 * dt;
+          state.gold += u.income * 1.30 * dt;
           u.incomeTimer -= dt;
           if (u.incomeTimer <= 0) {
             u.incomeTimer = 2.2;
-            addFloatingText(tile.x, tile.y - 18, '+' + Math.round(u.income * 2.2), '#8bf7a7', 11);
+            addFloatingText(tile.x, tile.y - 18, '+' + Math.round(u.income * 1.30 * 2.2), '#8bf7a7', 11);
+          }
+        } else {
+          const eRate = u.income * state.stageCfg.mineMult;
+          state.enemyGold += eRate * dt;
+          u.incomeTimer -= dt;
+          if (u.incomeTimer <= 0) {
+            u.incomeTimer = 2.6;
+            addFloatingText(tile.x, tile.y - 18, '+' + Math.round(eRate * 2.6), '#fca5a5', 10);
           }
         }
         continue;
       }
 
-      // Combat unit attack cooldown
+      // Combat unit attack cooldown (racial synergies apply to both sides!)
       const syn = u.team === 'player' ? pSyn : eSyn;
       let spdMult = u.slowTimer > 0 ? 0.68 : 1.0;
       if (syn.race.id === 'orc' && syn.tier) spdMult *= syn.tier.atkSpeed;
@@ -932,7 +1439,6 @@
         if (tt.unit && tt.unit.team !== p.team) {
           applyDamage(tt, p.dmg, p.team, p.raceId, p);
         }
-        // AoE splash
         if (p.aoe > 0) {
           spawnBurst(tt.x, tt.y - 8, p.kind === 'plague' ? '#4ade80' : '#fb923c', 9, 52, true);
           for (const nb of getNeighbors(tt)) {
@@ -982,25 +1488,34 @@
     if (state.phase === 'victory' || state.phase === 'defeat') return;
     state.phase = playerWon ? 'victory' : 'defeat';
     state.save.matchesPlayed++;
+    const playedStage = state.currentStage;
+    const cfg = state.stageCfg;
+
     if (playerWon) {
-      state.save.winStreak++;
+      state.save.winStreak = Math.max(state.save.winStreak + 1, playedStage);
+      state.retryStage = null;
       SFX.victory();
       state.fireworkTimer = 0.05;
     } else {
       state.save.winStreak = 0;
+      state.retryStage = playedStage;
+      SFX.defeat();
     }
     writeSave(state.save);
 
-    dom.resultTitle.textContent = playerWon ? '大获全胜！' : '防线失守';
-    dom.resultStreak.textContent = playerWon ? ('连胜 x' + state.save.winStreak) : '连胜归零 · 重整旗鼓';
+    const nextCfg = getStageConfig(state.save.winStreak + 1);
+    dom.resultTitle.textContent = playerWon ? ('第 ' + playedStage + ' 关 · 大获全胜！') : ('第 ' + playedStage + ' 关 · 防线失守');
+    dom.resultStreak.textContent = playerWon
+      ? ('连胜 x' + state.save.winStreak + ' · 下一关：' + nextCfg.tierName)
+      : ('连胜归零 · ' + cfg.tierName + '难度的敌军攻破了主城');
     dom.resultCrest.style.display = playerWon ? 'flex' : 'none';
     dom.btnNextMatch.textContent = playerWon
-      ? ('下一局（冲击连胜 x' + (state.save.winStreak + 1) + '）')
-      : '再来一局';
+      ? ('挑战第 ' + nextCfg.stage + ' 关（' + nextCfg.tierName + '）')
+      : '再战本关';
 
     dom.resultStats.innerHTML =
       '<div class="stat-cell"><div class="stat-num">' + Math.round(state.elapsed) + 's</div><div class="stat-lbl">耗时</div></div>' +
-      '<div class="stat-cell"><div class="stat-num">' + state.totalSummons + '</div><div class="stat-lbl">召唤次数</div></div>' +
+      '<div class="stat-cell"><div class="stat-num">' + state.kills + '</div><div class="stat-lbl">击杀敌军</div></div>' +
       '<div class="stat-cell"><div class="stat-num">' + state.totalDamage.toLocaleString() + '</div><div class="stat-lbl">总输出</div></div>';
 
     dom.resultModal.classList.remove('hidden');
@@ -1010,6 +1525,7 @@
   function updateHud() {
     const pRace = RACES[state.playerRaceId];
     const eRace = RACES[state.enemyRaceId];
+    const cfg = state.stageCfg;
 
     dom.playerEmblem.textContent = pRace.icon;
     dom.playerRaceLabel.textContent = pRace.name;
@@ -1017,7 +1533,12 @@
     dom.enemyRaceLabel.textContent = eRace.name;
     dom.bottomRaceIcon.textContent = pRace.icon;
 
-    let pHex = 0, eHex = 0, income = 18;
+    if (dom.stagePill) {
+      dom.stagePill.textContent = '第 ' + cfg.stage + ' 关 · ' + cfg.tierName;
+      dom.stagePill.className = 'stage-pill ' + cfg.tierClass;
+    }
+
+    let pHex = 0, eHex = 0, income = 15;
     let pCit = null, eCit = null;
     for (const t of state.tiles) {
       if (t.owner === 'player') pHex++;
@@ -1025,7 +1546,7 @@
       if (t.unit) {
         if (t.unit.isCitadel && t.unit.team === 'player') pCit = t.unit;
         if (t.unit.isCitadel && t.unit.team === 'enemy') eCit = t.unit;
-        if (t.unit.team === 'player' && t.unit.kind === 'mine') income += Math.round(t.unit.income * 1.45);
+        if (t.unit.team === 'player' && t.unit.kind === 'mine') income += Math.round(t.unit.income * 1.30);
       }
     }
 
@@ -1044,11 +1565,26 @@
       dom.synergyText.textContent = pRace.name + '·' + pRace.synergyName + ' (' + syn.combatCount + '/2 激活)';
     }
 
+    const eSyn = getSynergyState('enemy');
+    if (dom.enemySynergyPill && dom.enemySynergyText) {
+      if (eSyn.lv > 0) {
+        dom.enemySynergyPill.classList.remove('hidden');
+        dom.enemySynergyText.textContent = '敌' + eRace.synergyName + ' Lv.' + eSyn.lv;
+      } else {
+        dom.enemySynergyPill.classList.add('hidden');
+      }
+    }
+
     if (state.save.winStreak > 0) {
       dom.streakPill.classList.remove('hidden');
       dom.streakNum.textContent = String(state.save.winStreak);
     } else {
       dom.streakPill.classList.add('hidden');
+    }
+
+    const nextCfg = getStageConfig(state.save.winStreak + 1);
+    if (dom.startStageVal) {
+      dom.startStageVal.textContent = '第 ' + nextCfg.stage + ' 关 · ' + nextCfg.tierName;
     }
     dom.startStreakVal.textContent = String(state.save.winStreak);
     dom.btnSound.textContent = SFX.muted ? '🔇' : '🔊';
@@ -1146,6 +1682,7 @@
   dom.btnStartGame.addEventListener('click', () => {
     SFX.unlock();
     dom.raceModal.classList.add('hidden');
+    state.retryStage = null;
     initMatch();
     state.phase = 'playing';
   });
@@ -1177,8 +1714,8 @@
       state.phase = 'paused';
       dom.pauseModal.classList.remove('hidden');
     } else if (state.phase === 'paused') {
-      state.phase = 'playing';
       dom.pauseModal.classList.add('hidden');
+      state.phase = 'playing';
     }
   });
 
@@ -1189,15 +1726,17 @@
 
   dom.btnRestart.addEventListener('click', () => {
     dom.pauseModal.classList.add('hidden');
-    initMatch();
+    initMatch(state.currentStage);
     state.phase = 'playing';
   });
 
   function openRacePicker() {
     dom.pauseModal.classList.add('hidden');
     dom.resultModal.classList.add('hidden');
+    state.retryStage = null;
     state.phase = 'title';
     renderRaceModal();
+    updateHud();
     dom.raceModal.classList.remove('hidden');
   }
 
@@ -1240,6 +1779,9 @@
   // Expose read-only inspection helper for automated testing
   global.__HEX_GAME__ = {
     getState: () => state,
+    getStageConfig,
+    getSynergyState,
+    initMatch,
     step: (sec) => {
       const steps = Math.ceil(sec / 0.04);
       for (let i = 0; i < steps; i++) stepGame(0.04);

@@ -14,6 +14,10 @@
         <button id="btn-pause" class="icon-btn" title="暂停/继续" aria-label="暂停">⏸</button>
         <button id="btn-info" class="icon-btn" title="种族与羁绊" aria-label="羁绊">📖</button>
         <button id="btn-sound" class="icon-btn" title="音效开关" aria-label="音效">🔊</button>
+        <div class="hud-top-right">
+          <div id="stage-pill" class="stage-pill stage-1">第 1 关 · 试炼</div>
+          <div id="streak-pill" class="streak-pill hidden">🏆 x<span id="streak-num">0</span></div>
+        </div>
       </div>
 
       <div class="faction-bars">
@@ -51,7 +55,9 @@
           <span class="synergy-dot"></span>
           <span id="synergy-text">人族羁绊 Lv.0 · 需2战斗单位激活</span>
         </div>
-        <div id="streak-pill" class="streak-pill hidden">🏆 连胜 x<span id="streak-num">0</span></div>
+        <div id="enemy-synergy-pill" class="enemy-synergy-pill hidden">
+          <span id="enemy-synergy-text">敌羁绊 Lv.1</span>
+        </div>
       </div>
     </header>
 
@@ -92,7 +98,7 @@
         </div>
 
         <div class="streak-banner" id="start-streak-banner">
-          当前连胜：<strong id="start-streak-val">0</strong> 局
+          <strong id="start-stage-val">第 1 关 · 试炼</strong> · 当前连胜 <strong id="start-streak-val">0</strong> 局
         </div>
 
         <div class="race-grid" id="race-grid"></div>
