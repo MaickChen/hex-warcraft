@@ -271,6 +271,8 @@
     canvasW: 390,
     canvasH: 640,
     projectiles: [],
+    vfx: [],
+    delayedShots: [],
     particles: [],
     floatingTexts: [],
     blizzardZones: [],
@@ -299,13 +301,58 @@
       for (const t of this.tiles) {
         if (t.unit && t.unit.team === 'player' && !t.unit.isCitadel) alive++;
       }
-      if (alive < 2) return 25;
-      if (alive < 4) return 45;
-      if (alive < 7) return 70;
-      if (alive < 11) return 100;
-      if (alive < 15) return 140;
-      if (alive < 20) return 180;
-      return 230;
+      const race = RACES[this.playerRaceId];
+      const curve = (race && race.boxCurve) || [25, 45, 70, 100, 140, 180, 230];
+      if (alive < 2) return curve[0];
+      if (alive < 4) return curve[1];
+      if (alive < 7) return curve[2];
+      if (alive < 11) return curve[3];
+      if (alive < 15) return curve[4];
+      if (alive < 20) return curve[5];
+      return curve[6];
+    },
+
+    isFrontlineHex(tile) {
+      if (!tile || tile.owner !== 'player' || tile.unit) return false;
+      for (const nb of getNeighbors(tile)) {
+        if (nb.owner !== 'player') return true;
+      }
+      for (const t of this.tiles) {
+        if ((t.owner === 'enemy' || (t.unit && t.unit.team === 'enemy')) && hexDist(tile, t) <= 2) {
+          return true;
+        }
+      }
+      return false;
+    },
+
+    getTileSummonCost(tile) {
+      const base = this.getBlindBoxCost();
+      if (this.isFrontlineHex(tile)) {
+        return Math.round((base * 1.15) / 5) * 5;
+      }
+      return base;
+    },
+
+    getUnitUpgradeCost(unit) {
+      if (!unit || unit.star >= 3) return 9999;
+      const arr = unit.upgradeCost || (unit.isCitadel ? [160, 320] : [110, 235]);
+      return arr[unit.star - 1] || 235;
+    },
+
+    canTileRollMine(tile, team) {
+      if (!tile) return false;
+      const ownCit = team === 'player' ? tileAtColRow(1, 9) : tileAtColRow(4, 1);
+      const oppCit = team === 'player' ? tileAtColRow(4, 1) : tileAtColRow(1, 9);
+      const enemyTeam = team === 'player' ? 'enemy' : 'player';
+      if (!ownCit || !oppCit) return false;
+      if (hexDist(tile, ownCit) > 3) return false;
+      if (hexDist(tile, oppCit) < 5) return false;
+      for (const nb of getNeighbors(tile)) {
+        if (nb.owner === enemyTeam) return false;
+        if (nb.unit && nb.unit.team === enemyTeam) return false;
+      }
+      if (team === 'player' && this.isFrontlineHex(tile)) return false;
+      return true;
     },
 
     getEnemyDeployCost() {
@@ -458,11 +505,24 @@
       range: def.range || 0,
       cd: def.cd || 1.2,
       cdTimer: Math.random() * 0.35,
-      income: def.income || 0,
+      tier: def.tier || 1,
+      tierNames: def.tierNames ? def.tierNames.slice() : null,
+      upgradeCost: def.upgradeCost ? def.upgradeCost.slice() : (isCitadel ? [160, 320] : [110, 235]),
+      citadelIncome: def.citadelIncome ? def.citadelIncome.slice() : (isCitadel ? [6, 14, 24] : null),
+      income: isCitadel ? ((def.citadelIncome && def.citadelIncome[0]) || 6) : (def.income || 0),
       incomeTimer: 0.8 + Math.random() * 0.6,
       aoe: def.aoe || 0,
       bounce: def.bounce || 0,
+      cleave: def.cleave || 0,
+      pierce: def.pierce || 0,
+      shieldBash: !!def.shieldBash,
+      twinBurst: !!def.twinBurst,
+      chainSpark: !!def.chainSpark,
+      ensnare: !!def.ensnare,
+      dualHit: !!def.dualHit,
+      poison: !!def.poison,
       slow: def.slow || 0,
+      slowDuration: def.slowDuration || 2.0,
       plague: !!def.plague,
       vsBuilding: def.vsBuilding || 1,
       proj: def.proj || 'arrow',
@@ -476,6 +536,11 @@
       atkAnim: 0,
       hitFlash: 0,
       slowTimer: 0,
+      ensnareTimer: 0,
+      poisonTimer: 0,
+      poisonTickTimer: 0,
+      poisonDmg: 0,
+      poisonTeam: null,
       canMove: !isCitadel && !!def.canMove,
       moveCd: def.moveCd || 1.2,
       moveTimer: 0.45 + Math.random() * 0.4,
@@ -610,6 +675,8 @@
     state.counterWave65 = false;
     state.counterWave30 = false;
     state.projectiles = [];
+    state.vfx = [];
+    state.delayedShots = [];
     state.particles = [];
     state.floatingTexts = [];
     state.blizzardZones = [];
@@ -720,8 +787,17 @@
     return { race, combatCount, lv, tier };
   }
 
-  function rollBlindBoxUnit(race) {
-    if (state.totalSummons === 0) {
+  function rollBlindBoxUnit(race, tile) {
+    const isFront = state.isFrontlineHex(tile);
+    const allowMine = !isFront && state.canTileRollMine(tile, 'player');
+
+    let mines = 0;
+    for (const t of state.tiles) {
+      if (t.unit && t.unit.team === 'player' && t.unit.kind === 'mine') mines++;
+    }
+
+    // Smooth opening pacing while strictly honoring frontline combat & safe-backline mine rules
+    if (allowMine && mines === 0 && state.totalSummons <= 2) {
       return race.units.find((u) => u.kind === 'mine');
     }
     if (state.totalSummons === 1) {
@@ -730,24 +806,21 @@
     if (state.totalSummons === 2) {
       return race.units.find((u) => u.kind === 'ranged') || race.units[2];
     }
-    if (state.totalSummons === 3) {
-      return race.units.find((u) => u.kind === 'tower') || race.units[3];
-    }
-    if (state.totalSummons === 4) {
+    if (allowMine && mines < 2 && state.totalSummons === 4) {
       return race.units.find((u) => u.kind === 'mine');
     }
 
-    let mines = 0;
-    for (const t of state.tiles) {
-      if (t.unit && t.unit.team === 'player' && t.unit.kind === 'mine') mines++;
-    }
-
+    const pool = allowMine ? race.units : race.units.filter((u) => u.kind !== 'mine');
     let totalW = 0;
-    const weighted = race.units.map((u) => {
+    const weighted = pool.map((u) => {
       let w = u.weight;
       if (u.kind === 'mine') {
-        if (mines >= 4) w = 3;
-        else if (mines >= 3) w = 10;
+        if (mines >= 4) w = 2;
+        else if (mines >= 3) w = 9;
+      } else if (isFront) {
+        if (u.kind === 'melee' || u.kind === 'ranged') w *= 1.3;
+        else if (u.kind === 'siege') w *= 1.25;
+        else if (u.kind === 'tower' && !u.canMove) w *= 0.7;
       }
       totalW += w;
       return { u, w };
@@ -758,7 +831,7 @@
       roll -= item.w;
       if (roll <= 0) return item.u;
     }
-    return race.units[0];
+    return pool[0];
   }
 
   function pickEnemyCombatDef(eRace, cfg, preferDefense) {
@@ -839,21 +912,20 @@
   function trySummonOnTile(tile) {
     if (state.phase !== 'playing') return false;
     if (!tile || tile.owner !== 'player' || tile.unit) return false;
-    const cost = state.getBlindBoxCost();
+    const isFront = state.isFrontlineHex(tile);
+    const cost = state.getTileSummonCost(tile);
     if (state.gold < cost) return false;
 
     state.gold -= cost;
     const race = RACES[state.playerRaceId];
-    const def = rollBlindBoxUnit(race);
+    const def = rollBlindBoxUnit(race, tile);
     const unit = createUnitFromDef(def, 'player', race.id, false);
     tile.unit = unit;
     state.totalSummons++;
 
     SFX.summon();
-    spawnBurst(tile.x, tile.y - 6, '#ffe066', 10, 58, true);
-    addFloatingText(tile.x, tile.y - 22, unit.name, '#ffe885', 12);
-
-    // Territory expands naturally via marching soldiers stepping onto hexes
+    spawnBurst(tile.x, tile.y - 6, isFront ? '#fb923c' : '#ffe066', 10, 58, true);
+    addFloatingText(tile.x, tile.y - 22, (isFront ? '⚔ ' : '') + unit.name, isFront ? '#fed7aa' : '#ffe885', 12);
 
     checkSynergyToast();
     updateHud();
@@ -862,26 +934,45 @@
 
   function tryUpgradeTile(tile) {
     if (state.phase !== 'playing') return false;
-    if (!tile || !tile.unit || tile.unit.team !== 'player' || tile.unit.isCitadel) return false;
+    if (!tile || !tile.unit || tile.unit.team !== 'player') return false;
     const u = tile.unit;
     if (u.star >= 3) return false;
-    const cost = u.star === 1 ? 120 : 250;
+    const cost = state.getUnitUpgradeCost(u);
     if (state.gold < cost) return false;
 
     state.gold -= cost;
     u.star++;
-    const hpMult = u.star === 2 ? 1.65 : 1.55;
-    const dmgMult = u.star === 2 ? 1.55 : 1.48;
-    u.maxHp = Math.round(u.maxHp * hpMult);
-    u.hp = u.maxHp;
-    u.dmg = Math.round(u.dmg * dmgMult);
-    if (u.kind === 'mine') u.income = Math.round(u.income * 1.65);
-    u.spawnAnim = 1;
+    if (u.isCitadel) {
+      const oldMax = u.maxHp;
+      u.maxHp = Math.round(u.maxHp * 1.45);
+      u.hp = Math.min(u.maxHp, u.hp + Math.round((u.maxHp - oldMax) + oldMax * 0.20));
+      u.dmg = Math.round(u.dmg * 1.45);
+      u.range = +(u.range + 0.45).toFixed(2);
+      if (u.citadelIncome && u.citadelIncome[u.star - 1]) {
+        u.income = u.citadelIncome[u.star - 1];
+      }
+      if (u.tierNames && u.tierNames[u.star - 1]) {
+        u.name = u.tierNames[u.star - 1];
+      }
+      u.spawnAnim = 1;
+      SFX.upgrade();
+      spawnBurst(tile.x, tile.y - 10, '#facc15', 20, 82, true);
+      addFloatingText(tile.x, tile.y - 30, '★' + u.star + ' ' + u.name + '!', '#fde047', 14);
+      showToast('🏰 主城升级为【' + u.name + '】(+收入 +' + u.income + '/s · 攻防射程提升)');
+    } else {
+      const hpMult = u.star === 2 ? 1.62 : 1.52;
+      const dmgMult = u.star === 2 ? 1.52 : 1.45;
+      u.maxHp = Math.round(u.maxHp * hpMult);
+      u.hp = u.maxHp;
+      u.dmg = Math.round(u.dmg * dmgMult);
+      if (u.kind === 'mine') u.income = Math.round(u.income * 1.65);
+      u.spawnAnim = 1;
 
-    SFX.upgrade();
-    spawnBurst(tile.x, tile.y - 8, '#fde047', 14, 70, true);
-    addFloatingText(tile.x, tile.y - 26, '★' + u.star + ' 升星!', '#ffe066', 14);
-    tryAntiSoftlockClaim('player');
+      SFX.upgrade();
+      spawnBurst(tile.x, tile.y - 8, '#fde047', 14, 70, true);
+      addFloatingText(tile.x, tile.y - 26, '★' + u.star + ' 升星!', '#ffe066', 14);
+      tryAntiSoftlockClaim('player');
+    }
     updateHud();
     return true;
   }
@@ -891,7 +982,8 @@
     const u = tile.unit;
     const cfg = state.stageCfg;
     if (u.star >= cfg.maxStar) return false;
-    const cost = Math.round((u.star === 1 ? 115 : 235) * cfg.costDiscount);
+    const baseUp = state.getUnitUpgradeCost(u);
+    const cost = Math.round(baseUp * cfg.costDiscount);
     if (!freeUpgrade) {
       if (state.enemyGold < cost) return false;
       state.enemyGold -= cost;
@@ -935,11 +1027,159 @@
     return best;
   }
 
+  function spawnVfx(v) {
+    state.vfx.push(v);
+  }
+
+  function makeLightningPoints(x1, y1, x2, y2) {
+    const pts = [{ x: x1, y: y1 }];
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / len;
+    const ny = dx / len;
+    const segs = 4;
+    for (let i = 1; i < segs; i++) {
+      const f = i / segs;
+      const jitter = (Math.random() - 0.5) * Math.min(18, len * 0.24);
+      pts.push({ x: x1 + dx * f + nx * jitter, y: y1 + dy * f + ny * jitter });
+    }
+    pts.push({ x: x2, y: y2 });
+    return pts;
+  }
+
+  function performUnitAttack(fromTile, toTile, unit, dmg) {
+    const ang = Math.atan2(toTile.y - fromTile.y, toTile.x - fromTile.x);
+    const meta = {
+      team: unit.team,
+      raceId: unit.raceId,
+      slow: unit.slow,
+      slowDuration: unit.slowDuration,
+      vsBuilding: unit.vsBuilding,
+      attackerUnit: unit,
+      ensnare: unit.ensnare,
+      poison: unit.poison
+    };
+
+    // 1. Distinct Melee Attacks (instant/snappy directional VFX, not tiny arrow dots!)
+    if (unit.proj === 'shield_slash') {
+      spawnVfx({ kind: 'slash_arc', x: toTile.x, y: toTile.y - 8, angle: ang, color: '#fef08a', radius: 17, life: 0.22, maxLife: 0.22 });
+      applyDamage(toTile, dmg, unit.team, unit.raceId, Object.assign({}, meta, { slow: 0.35, slowDuration: 0.55 }));
+      // Self brief shield on Shield-Bash
+      const bashShield = Math.round(unit.maxHp * 0.06);
+      const cap = Math.round(unit.maxHp * 0.22);
+      unit.shield = Math.min(cap, (unit.shield || 0) + bashShield);
+      unit.maxShield = Math.max(unit.maxShield || 0, cap);
+      return;
+    }
+
+    if (unit.proj === 'axe_cleave') {
+      spawnVfx({ kind: 'slash_arc', x: toTile.x, y: toTile.y - 8, angle: ang, color: '#ef4444', radius: 22, wide: true, life: 0.26, maxLife: 0.26 });
+      applyDamage(toTile, dmg, unit.team, unit.raceId, meta);
+      if (unit.cleave > 0) {
+        const adj = getNeighbors(toTile).filter((nb) => nb.unit && nb.unit.team !== unit.team);
+        for (let c = 0; c < Math.min(unit.cleave, adj.length); c++) {
+          applyDamage(adj[c], dmg * 0.70, unit.team, unit.raceId, meta);
+        }
+      }
+      return;
+    }
+
+    if (unit.proj === 'ensnare_pounce') {
+      spawnVfx({ kind: 'slash_arc', x: toTile.x, y: toTile.y - 8, angle: ang, color: '#fb923c', radius: 17, life: 0.22, maxLife: 0.22 });
+      spawnVfx({ kind: 'ensnare_net', sx: fromTile.x, sy: fromTile.y - 12, tx: toTile.x, ty: toTile.y - 6, life: 0.34, maxLife: 0.34 });
+      applyDamage(toTile, dmg, unit.team, unit.raceId, meta);
+      return;
+    }
+
+    if (unit.proj === 'root_slam') {
+      spawnVfx({ kind: 'shockwave', x: toTile.x, y: toTile.y - 2, color: '#4ade80', fill: 'rgba(74,222,128,0.22)', maxRadius: 27, life: 0.30, maxLife: 0.30 });
+      applyDamage(toTile, dmg, unit.team, unit.raceId, meta);
+      return;
+    }
+
+    if (unit.proj === 'dual_claw') {
+      spawnVfx({ kind: 'dual_claw', x: toTile.x, y: toTile.y - 8, angle: ang, life: 0.20, maxLife: 0.20 });
+      applyDamage(toTile, dmg * 0.56, unit.team, unit.raceId, meta);
+      state.delayedShots.push({
+        delay: 0.14,
+        kind: 'dual_claw_2',
+        fromTile, toTile,
+        targetUid: toTile.unit ? toTile.unit.uid : 0,
+        unit, dmg: dmg * 0.56, ang, meta
+      });
+      return;
+    }
+
+    if (unit.proj === 'cleaver_slam') {
+      spawnVfx({ kind: 'shockwave', x: toTile.x, y: toTile.y - 2, color: '#a3e635', fill: 'rgba(163,230,53,0.22)', maxRadius: 34, life: 0.32, maxLife: 0.32 });
+      applyDamage(toTile, dmg, unit.team, unit.raceId, meta);
+      for (const nb of getNeighbors(toTile)) {
+        if (nb.unit && nb.unit.team !== unit.team) {
+          applyDamage(nb, dmg * 0.55, unit.team, unit.raceId, meta);
+        }
+      }
+      return;
+    }
+
+    if (unit.proj === 'slash') {
+      spawnVfx({ kind: 'slash_arc', x: toTile.x, y: toTile.y - 8, angle: ang, color: '#e2e8f0', radius: 15, life: 0.19, maxLife: 0.19 });
+      applyDamage(toTile, dmg, unit.team, unit.raceId, meta);
+      return;
+    }
+
+    // 2. Instant Beam & Chain Attacks (Orc Totem Chain Lightning, Undead Ziggurat Frost Ray)
+    if (unit.proj === 'chain_lightning') {
+      const hitSet = new Set([toTile]);
+      spawnVfx({ kind: 'chain_bolt', points: makeLightningPoints(fromTile.x, fromTile.y - 24, toTile.x, toTile.y - 10), color: '#38bdf8', life: 0.28, maxLife: 0.28 });
+      applyDamage(toTile, dmg, unit.team, unit.raceId, meta);
+      let cur = toTile;
+      let curDmg = dmg * 0.65;
+      const jumps = unit.bounce || 2;
+      for (let j = 0; j < jumps; j++) {
+        const next = state.tiles
+          .filter((cand) => !hitSet.has(cand) && cand.unit && cand.unit.team !== unit.team && hexDist(cur, cand) <= 2.2)
+          .sort((a, b) => hexDist(cur, a) - hexDist(cur, b))[0];
+        if (!next) break;
+        hitSet.add(next);
+        spawnVfx({ kind: 'chain_bolt', points: makeLightningPoints(cur.x, cur.y - 10, next.x, next.y - 10), color: '#7dd3fc', life: 0.28, maxLife: 0.28 });
+        applyDamage(next, curDmg, unit.team, unit.raceId, meta);
+        cur = next;
+        curDmg *= 0.75;
+      }
+      return;
+    }
+
+    if (unit.proj === 'frost_ray') {
+      spawnVfx({ kind: 'frost_ray', sx: fromTile.x, sy: fromTile.y - 24, tx: toTile.x, ty: toTile.y - 10, life: 0.26, maxLife: 0.26 });
+      applyDamage(toTile, dmg, unit.team, unit.raceId, meta);
+      return;
+    }
+
+    // 3. Twin-Burst Musket Shot (Human Rifleman)
+    if (unit.proj === 'musket_burst') {
+      spawnVfx({ kind: 'muzzle_flash', x: fromTile.x + Math.cos(ang) * 14, y: fromTile.y - 10 + Math.sin(ang) * 8, radius: 9, life: 0.14, maxLife: 0.14 });
+      fireProjectile(fromTile, toTile, unit, dmg * 0.56, false);
+      state.delayedShots.push({
+        delay: 0.11,
+        kind: 'musket_2',
+        fromTile, toTile,
+        targetUid: toTile.unit ? toTile.unit.uid : 0,
+        unit, dmg: dmg * 0.56, ang
+      });
+      return;
+    }
+
+    // 4. All other Ranged / Siege projectiles
+    fireProjectile(fromTile, toTile, unit, dmg, false);
+  }
+
   function fireProjectile(fromTile, toTile, unit, dmg, isBounce) {
     const distPx = Math.hypot(toTile.x - fromTile.x, toTile.y - fromTile.y);
     const isLob = ['shell', 'fireboulder', 'arcaneboulder', 'plague'].includes(unit.proj);
-    const speed = unit.proj === 'lightning' ? 950 : isLob ? 240 : 420;
-    const duration = Math.max(0.14, distPx / speed);
+    const isFast = ['musket_burst', 'bullet', 'spear', 'moonarrow'].includes(unit.proj);
+    const speed = isFast ? 560 : isLob ? 245 : 430;
+    const duration = Math.max(0.11, distPx / speed);
 
     state.projectiles.push({
       sx: fromTile.x,
@@ -954,12 +1194,16 @@
       dmg,
       aoe: isBounce ? 0 : unit.aoe,
       slow: unit.slow,
+      slowDuration: unit.slowDuration,
+      poison: !!unit.poison,
       plague: !!unit.plague || unit.proj === 'plague',
+      chainSpark: !isBounce && !!unit.chainSpark,
+      pierceLeft: isBounce ? 0 : (unit.pierce || 0),
       vsBuilding: unit.vsBuilding,
       attackerUnit: unit,
       bounceLeft: isBounce ? 0 : unit.bounce,
       spin: ['glaive', 'big_glaive', 'hammer'].includes(unit.proj),
-      arcHeight: unit.proj === 'lightning' ? 0 : isLob ? Math.min(72, distPx * 0.42) : Math.min(28, distPx * 0.18),
+      arcHeight: isFast ? Math.min(12, distPx * 0.08) : isLob ? Math.min(72, distPx * 0.42) : Math.min(26, distPx * 0.16),
       progress: 0,
       duration
     });
@@ -1193,6 +1437,16 @@
     if (projMeta && projMeta.slow) {
       target.slowTimer = Math.max(target.slowTimer, projMeta.slowDuration || 2.0);
     }
+    if (projMeta && projMeta.ensnare && !target.isCitadel) {
+      target.ensnareTimer = Math.max(target.ensnareTimer || 0, projMeta.slowDuration || 1.8);
+      target.slowTimer = Math.max(target.slowTimer, projMeta.slowDuration || 1.8);
+    }
+    if (projMeta && projMeta.poison && !target.isCitadel) {
+      target.poisonTimer = Math.max(target.poisonTimer || 0, 2.6);
+      target.poisonTickTimer = target.poisonTickTimer > 0 ? target.poisonTickTimer : 0.75;
+      target.poisonDmg = Math.max(target.poisonDmg || 0, Math.max(8, Math.round(finalDmg * 0.24)));
+      target.poisonTeam = attackerTeam;
+    }
 
     // Orc Bloodlust Frenzy lifesteal
     if (projMeta && projMeta.attackerUnit && projMeta.attackerUnit.raceId === 'orc' && projMeta.attackerUnit.isFrenzy && projMeta.attackerUnit.hp > 0) {
@@ -1369,9 +1623,9 @@
     const mineDef = eRace.units.find((u) => u.kind === 'mine');
     const mineCost = Math.round(55 * cfg.costDiscount);
     if (mineDef && !baseUnderThreat && enemyMines < cfg.targetMines && emptyRed.length > 0 && state.enemyGold >= mineCost) {
-      const backline = [...emptyRed].sort((a, b) => hexDist(b, pCit) - hexDist(a, pCit));
-      const spot = backline[0];
-      if (hexDist(spot, pCit) >= 5) {
+      const safeSpots = emptyRed.filter((t) => state.canTileRollMine(t, 'enemy')).sort((a, b) => hexDist(b, pCit) - hexDist(a, pCit));
+      if (safeSpots.length > 0) {
+        const spot = safeSpots[0];
         state.enemyGold -= mineCost;
         spot.unit = createScaledEnemyUnit(mineDef, eRace.id, cfg, 1);
         spawnBurst(spot.x, spot.y - 6, '#f59e0b', 8, 45, false);
@@ -1433,46 +1687,56 @@
     state.autoTimer -= dt;
     if (state.autoTimer > 0) return;
 
-    const cost = state.getBlindBoxCost();
+    const baseCost = state.getBlindBoxCost();
     const emptyBlue = state.tiles.filter((t) => t.owner === 'player' && !t.unit);
     const eCit = tileAtColRow(4, 1);
     const pCit = tileAtColRow(1, 9);
 
-    // When summon cost exceeds ★2 upgrade cost (120), mix in frontline upgrades so Auto plays smart too
-    if (cost >= 140 && state.gold >= 120) {
-      const star1Front = state.tiles.filter(
-        (t) => t.unit && t.unit.team === 'player' && !t.unit.isCitadel && t.unit.kind !== 'mine' && t.unit.star === 1
+    let mines = 0;
+    for (const t of state.tiles) {
+      if (t.unit && t.unit.team === 'player' && t.unit.kind === 'mine') mines++;
+    }
+
+    // Mix in affordable unit / citadel star-ups once base summon cost climbs
+    if (baseCost >= 105) {
+      const upgradable = state.tiles.filter(
+        (t) => t.unit && t.unit.team === 'player' && t.unit.star < 3 && state.gold >= state.getUnitUpgradeCost(t.unit)
       );
-      if (star1Front.length > 0 && (emptyBlue.length === 0 || Math.random() < 0.45)) {
-        star1Front.sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
-        if (tryUpgradeTile(star1Front[0])) {
+      if (upgradable.length > 0 && (emptyBlue.length === 0 || Math.random() < 0.42)) {
+        upgradable.sort((a, b) => a.unit.star - b.unit.star || state.getUnitUpgradeCost(a.unit) - state.getUnitUpgradeCost(b.unit));
+        if (tryUpgradeTile(upgradable[0])) {
           state.autoTimer = 0.5;
           return;
         }
       }
     }
 
-    if (emptyBlue.length > 0 && state.gold >= cost) {
+    if (emptyBlue.length > 0) {
       const combatNow = getSynergyState('player').combatCount;
-      emptyBlue.sort((a, b) => {
-        if (state.totalSummons < 2 || state.totalSummons === 4) {
+      // Early game: pick safe backline for 1st/2nd mines, then frontline for guaranteed combat units
+      const candidates = (mines < 2 && state.totalSummons < 5)
+        ? emptyBlue.filter((t) => state.canTileRollMine(t, 'player'))
+        : emptyBlue;
+      const list = candidates.length > 0 ? [...candidates] : [...emptyBlue];
+      list.sort((a, b) => {
+        if (mines < 2 && state.totalSummons < 5) {
           return hexDist(a, pCit) - hexDist(b, pCit);
         }
         const da = hexDist(a, eCit);
         const db = hexDist(b, eCit);
-        if (combatNow < 6) {
-          return Math.abs(da - 3.5) - Math.abs(db - 3.5);
-        }
+        if (combatNow < 5) return Math.abs(da - 3.5) - Math.abs(db - 3.5);
         return da - db;
       });
-      trySummonOnTile(emptyBlue[0]);
-      state.autoTimer = 0.42;
-      return;
+      const pick = list.find((t) => state.gold >= state.getTileSummonCost(t));
+      if (pick && trySummonOnTile(pick)) {
+        state.autoTimer = 0.42;
+        return;
+      }
     }
 
     if (emptyBlue.length === 0) {
       const upgradable = state.tiles.filter(
-        (t) => t.unit && t.unit.team === 'player' && !t.unit.isCitadel && t.unit.star < 3
+        (t) => t.unit && t.unit.team === 'player' && t.unit.star < 3 && state.gold >= state.getUnitUpgradeCost(t.unit)
       );
       if (upgradable.length > 0) {
         upgradable.sort((a, b) => a.unit.star - b.unit.star || hexDist(a, eCit) - hexDist(b, eCit));
@@ -1617,8 +1881,40 @@
 
     if (state.phase !== 'playing') return;
 
-    // Player base passive income + Ultimate passive energy trickle
-    state.gold += 15 * dt;
+    // Player base passive income (10/s + Citadel tier income: +6 / +14 / +24)
+    const pCitTileNow = tileAtColRow(1, 9);
+    const citInc = (pCitTileNow && pCitTileNow.unit && pCitTileNow.unit.isCitadel) ? (pCitTileNow.unit.income || 6) : 6;
+    state.gold += (10 + citInc) * dt;
+
+    // Update attack VFX
+    for (let i = state.vfx.length - 1; i >= 0; i--) {
+      state.vfx[i].life -= dt;
+      if (state.vfx[i].life <= 0) state.vfx.splice(i, 1);
+    }
+
+    // Update delayed multi-hit shots (Rifleman twin-burst, Ghoul dual-claw)
+    for (let i = state.delayedShots.length - 1; i >= 0; i--) {
+      const ds = state.delayedShots[i];
+      ds.delay -= dt;
+      if (ds.delay <= 0) {
+        state.delayedShots.splice(i, 1);
+        if (!ds.unit || ds.unit.hp <= 0) continue;
+        let tt = ds.toTile;
+        if ((!tt.unit || tt.unit.team === ds.unit.team) && ds.targetUid) {
+          const moved = getNeighbors(tt).find((nb) => nb.unit && nb.unit.uid === ds.targetUid && nb.unit.team !== ds.unit.team);
+          if (moved) tt = moved;
+        }
+        if (ds.kind === 'musket_2') {
+          spawnVfx({ kind: 'muzzle_flash', x: ds.fromTile.x + Math.cos(ds.ang) * 14, y: ds.fromTile.y - 10 + Math.sin(ds.ang) * 8, radius: 8, life: 0.13, maxLife: 0.13 });
+          fireProjectile(ds.fromTile, tt, ds.unit, ds.dmg, false);
+        } else if (ds.kind === 'dual_claw_2') {
+          spawnVfx({ kind: 'dual_claw', x: tt.x, y: tt.y - 8, angle: ds.ang + 0.5, life: 0.18, maxLife: 0.18 });
+          if (tt.unit && tt.unit.team !== ds.unit.team) {
+            applyDamage(tt, ds.dmg, ds.unit.team, ds.unit.raceId, ds.meta);
+          }
+        }
+      }
+    }
     addUltEnergy(3.0 * dt);
 
     if (state.bloodlustTimer > 0) {
@@ -1702,6 +1998,17 @@
       if (u.atkAnim > 0) u.atkAnim = Math.max(0, u.atkAnim - dt * 4.2);
       if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt * 5.0);
       if (u.slowTimer > 0) u.slowTimer = Math.max(0, u.slowTimer - dt);
+      if (u.ensnareTimer > 0) u.ensnareTimer = Math.max(0, u.ensnareTimer - dt);
+      if (u.poisonTimer > 0) {
+        u.poisonTimer = Math.max(0, u.poisonTimer - dt);
+        u.poisonTickTimer -= dt;
+        if (u.poisonTickTimer <= 0 && u.hp > 0) {
+          u.poisonTickTimer = 0.80;
+          const pTeam = u.poisonTeam || (u.team === 'player' ? 'enemy' : 'player');
+          applyDamage(tile, u.poisonDmg || 10, pTeam, 'undead', null);
+          if (tile.unit !== u || u.hp <= 0) continue;
+        }
+      }
       if (u.moveProgress < 1) u.moveProgress = Math.min(1, u.moveProgress + dt / 0.26);
 
       // Gold Mines (both Player & Enemy!)
@@ -1787,7 +2094,7 @@
             effDmg *= syn.tier.rangedDmg;
           }
 
-          fireProjectile(tile, targetInRange, u, effDmg, false);
+          performUnitAttack(tile, targetInRange, u, effDmg);
           if (u.team === 'player' && Math.random() < 0.35) SFX.shoot();
         }
       } else {
@@ -1823,11 +2130,58 @@
           applyDamage(tt, p.dmg, p.team, p.raceId, p);
         }
         if (p.aoe > 0) {
+          const isFire = p.kind === 'shell' || p.kind === 'fireboulder';
+          if (isFire) {
+            spawnVfx({ kind: 'shockwave', x: tt.x, y: tt.y - 2, color: '#fb923c', fill: 'rgba(251,146,60,0.22)', maxRadius: 34, life: 0.30, maxLife: 0.30 });
+          } else if (p.kind === 'arcaneboulder') {
+            spawnVfx({ kind: 'shockwave', x: tt.x, y: tt.y - 2, color: '#c084fc', fill: 'rgba(192,132,252,0.20)', maxRadius: 28, life: 0.26, maxLife: 0.26 });
+          }
           spawnBurst(tt.x, tt.y - 8, p.kind === 'plague' ? '#4ade80' : '#fb923c', 9, 52, true);
           for (const nb of getNeighbors(tt)) {
             if (nb.unit && nb.unit.team !== p.team) {
               applyDamage(nb, p.dmg * 0.6, p.team, p.raceId, p);
             }
+          }
+        }
+        // Gryphon Storm Hammer instant blue lightning arc spark
+        if (p.chainSpark) {
+          const sparkTarget = state.tiles
+            .filter((cand) => cand !== tt && cand.unit && cand.unit.team !== p.team && hexDist(tt, cand) <= 2.1)
+            .sort((a, b) => hexDist(tt, a) - hexDist(tt, b))[0];
+          if (sparkTarget) {
+            spawnVfx({ kind: 'chain_bolt', points: makeLightningPoints(tt.x, tt.y - 10, sparkTarget.x, sparkTarget.y - 10), color: '#38bdf8', life: 0.24, maxLife: 0.24 });
+            applyDamage(sparkTarget, p.dmg * 0.58, p.team, p.raceId, p);
+          }
+        }
+        // Night Elf Glaive Thrower line-piercing continuation through enemy behind target
+        if (p.pierceLeft > 0) {
+          const vx = p.tx - p.sx;
+          const vy = p.ty - p.sy;
+          const vlen = Math.max(1, Math.hypot(vx, vy));
+          const ux = vx / vlen;
+          const uy = vy / vlen;
+          const behind = state.tiles
+            .filter((cand) => {
+              if (cand === tt || !cand.unit || cand.unit.team === p.team) return false;
+              const d = hexDist(tt, cand);
+              if (d > 2.4) return false;
+              const dx = cand.x - tt.x;
+              const dy = cand.y - tt.y;
+              const dl = Math.max(1, Math.hypot(dx, dy));
+              return (dx * ux + dy * uy) / dl > 0.35;
+            })
+            .sort((a, b) => hexDist(tt, a) - hexDist(tt, b))[0];
+          if (behind) {
+            state.projectiles.push({
+              sx: tt.x, sy: tt.y - 10,
+              tx: behind.x, ty: behind.y - 10,
+              targetTile: behind,
+              targetUid: behind.unit ? behind.unit.uid : 0,
+              team: p.team, raceId: p.raceId, kind: p.kind,
+              dmg: p.dmg * 0.80, aoe: 0, slow: p.slow, vsBuilding: p.vsBuilding,
+              bounceLeft: 0, pierceLeft: 0, isBounced: true, spin: true,
+              arcHeight: 4, progress: 0, duration: 0.14
+            });
           }
         }
         // Undead Meat Wagon leaves lingering 3.5s green Plague Cloud on impacted hex
@@ -1944,13 +2298,16 @@
       dom.stagePill.className = 'stage-pill ' + cfg.tierClass;
     }
 
-    let pHex = 0, eHex = 0, income = 15;
+    let pHex = 0, eHex = 0, income = 10;
     let pCit = null, eCit = null;
     for (const t of state.tiles) {
       if (t.owner === 'player') pHex++;
       else if (t.owner === 'enemy') eHex++;
       if (t.unit) {
-        if (t.unit.isCitadel && t.unit.team === 'player') pCit = t.unit;
+        if (t.unit.isCitadel && t.unit.team === 'player') {
+          pCit = t.unit;
+          income += (t.unit.income || 6);
+        }
         if (t.unit.isCitadel && t.unit.team === 'enemy') eCit = t.unit;
         if (t.unit.team === 'player' && t.unit.kind === 'mine') income += Math.round(t.unit.income * 1.30);
       }
@@ -2022,7 +2379,7 @@
           '<span class="race-opt-icon">' + r.icon + '</span>' +
           '<span class="race-opt-name">' + r.name + '</span>' +
         '</div>' +
-        '<div class="race-opt-tag">' + r.faction + '</div>' +
+        '<div class="race-opt-tag">' + r.faction + ' · ' + (r.priceTag || '') + '</div>' +
         '<div class="race-opt-desc">' + r.synergyShort + ' · 大招：' + r.ultimate.icon + r.ultimate.name + '</div>';
       btn.addEventListener('click', () => {
         SFX.unlock();
@@ -2045,9 +2402,17 @@
         '<div><strong style="color:#fde047">★ 种族特性 · ' + r.traitName + '：</strong>' + r.traitDesc + '</div>' +
         '<div style="margin-top:4px"><strong style="color:' + r.ultimate.color + '">' + r.ultimate.icon + ' 种族大招 · ' + r.ultimate.name + '：</strong>' + r.ultimate.desc + '</div>' +
       '</div>';
-    dom.infoUnitList.innerHTML = r.units.map((u) =>
-      '<div class="info-unit-item"><strong>' + u.name + '</strong><span class="u-role">' + u.role + '</span></div>'
-    ).join('');
+    const citNames = (r.citadel.tierNames || [r.citadel.name]).join(' → ');
+    const citUp = r.citadel.upgradeCost || [160, 320];
+    const citRow =
+      '<div class="info-unit-item" style="border-color:rgba(250,204,21,0.45)">' +
+        '<strong>🏰 ' + citNames + '</strong>' +
+        '<span class="u-role">可升星 ★2:' + citUp[0] + '金 / ★3:' + citUp[1] + '金 · 收入+6/+14/+24/s</span>' +
+      '</div>';
+    dom.infoUnitList.innerHTML = citRow + r.units.map((u) => {
+      const uc = u.upgradeCost || [110, 235];
+      return '<div class="info-unit-item"><strong>' + u.name + '</strong><span class="u-role">' + u.role + ' · 升星 ' + uc[0] + '/' + uc[1] + '金</span></div>';
+    }).join('');
     dom.infoModal.classList.remove('hidden');
   }
 
@@ -2097,7 +2462,7 @@
       if (!trySummonOnTile(tile)) {
         addFloatingText(tile.x, tile.y - 14, '金币不足', '#fca5a5', 12);
       }
-    } else if (tile.unit && tile.unit.team === 'player' && !tile.unit.isCitadel) {
+    } else if (tile.unit && tile.unit.team === 'player') {
       tryUpgradeTile(tile);
     }
   });
@@ -2212,6 +2577,8 @@
     getStageConfig,
     getSynergyState,
     initMatch,
+    trySummonOnTile,
+    tryUpgradeTile,
     castUltimate: castPlayerUltimate,
     step: (sec) => {
       const steps = Math.ceil(sec / 0.04);
