@@ -138,6 +138,105 @@
     ctx.restore();
   }
 
+
+  function drawObstacleHex(ctx, tile, cx, cy, rr, depth, pts, time) {
+    const botPts = pts.map((p) => ({ x: p.x, y: p.y + depth * 1.15 }));
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    ctx.lineTo(pts[1].x, pts[1].y);
+    ctx.lineTo(pts[2].x, pts[2].y);
+    ctx.lineTo(pts[3].x, pts[3].y);
+    ctx.lineTo(botPts[3].x, botPts[3].y);
+    ctx.lineTo(botPts[2].x, botPts[2].y);
+    ctx.lineTo(botPts[1].x, botPts[1].y);
+    ctx.lineTo(botPts[0].x, botPts[0].y);
+    ctx.closePath();
+    ctx.fillStyle = '#1c3a32';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8, 15, 28, 0.7)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    tracePoly(ctx, pts);
+    const tg = ctx.createLinearGradient(cx, cy - rr * ISO_Y, cx, cy + rr * ISO_Y);
+    tg.addColorStop(0, '#3f6b58');
+    tg.addColorStop(1, '#24483c');
+    ctx.fillStyle = tg;
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = '#163028';
+    ctx.stroke();
+
+    // Rocky cliff faces
+    ctx.fillStyle = '#6b7280';
+    ctx.strokeStyle = '#1b1f2a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx - rr * 0.42, cy + rr * 0.18);
+    ctx.lineTo(cx - rr * 0.18, cy - rr * 0.08);
+    ctx.lineTo(cx + rr * 0.02, cy + rr * 0.16);
+    ctx.lineTo(cx - rr * 0.12, cy + rr * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.moveTo(cx + rr * 0.02, cy + rr * 0.22);
+    ctx.lineTo(cx + rr * 0.28, cy - rr * 0.02);
+    ctx.lineTo(cx + rr * 0.46, cy + rr * 0.2);
+    ctx.lineTo(cx + rr * 0.22, cy + rr * 0.36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Pine trees
+    const pines = [[-0.22, -0.18, 0.9], [0.16, -0.28, 1.05], [0.02, -0.02, 0.78]];
+    for (const [px, py, sc] of pines) {
+      const x = cx + px * rr;
+      const y = cy + py * rr;
+      ctx.fillStyle = '#5b3a22';
+      ctx.fillRect(x - 1.3 * sc, y + 5 * sc, 2.6 * sc, 5 * sc);
+      ctx.fillStyle = '#14532d';
+      ctx.strokeStyle = '#052e16';
+      ctx.lineWidth = 1;
+      for (let k = 0; k < 3; k++) {
+        const yy = y - k * 4.2 * sc;
+        const ww = (7.2 - k * 1.5) * sc;
+        ctx.beginPath();
+        ctx.moveTo(x, yy - 8 * sc);
+        ctx.lineTo(x + ww, yy + 2 * sc);
+        ctx.lineTo(x - ww, yy + 2 * sc);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawChest(ctx, tile, r, time) {
+    if (!tile.chest) return;
+    const claimed = tile.chestClaimed && tile.chestClaimed.player && tile.owner === 'player';
+    const cx = tile.x;
+    const cy = tile.y - 2;
+    const bob = Math.sin(time * 3 + tile.col) * 1.2;
+    ctx.save();
+    ctx.translate(cx, cy + bob);
+    ctx.fillStyle = claimed ? '#a16207' : '#f59e0b';
+    ctx.strokeStyle = '#1b1f2a';
+    ctx.lineWidth = 1.4;
+    drawRoundRect(ctx, -8, -5, 16, 11, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(-8, -1.5, 16, 2.4);
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(0, 0.2, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawHexTile(ctx, tile, r, time, isAffordable, blindCost, ownerRaceId, isFrontline) {
     const flipLift = tile.flipAnim > 0 ? Math.sin(tile.flipAnim * Math.PI) * 11 : 0;
     const scale = tile.flipAnim > 0 ? 1 + Math.sin(tile.flipAnim * Math.PI) * 0.12 : 1;
@@ -146,6 +245,12 @@
     const rr = r * 0.96 * scale;
     const depth = r * 0.34;
     const pts = hexPoints(cx, cy, rr);
+
+    if (tile.obstacle) {
+      drawObstacleHex(ctx, tile, cx, cy, rr, depth, pts, time);
+      ctx.restore();
+      return;
+    }
 
     ctx.save();
     let topLight, topDark, sideColor, rimColor;
@@ -170,11 +275,21 @@
       topDark = '#ad342c';
       sideColor = '#6f1b17';
       rimColor = '#ffaaa0';
+    } else if (tile.lane === 'top' || tile.lane === 'bot') {
+      topLight = '#e7c27a';
+      topDark = '#c4924a';
+      sideColor = '#8a6230';
+      rimColor = '#f6e2b3';
+    } else if (tile.lane === 'mid') {
+      topLight = '#d9c7a2';
+      topDark = '#b08958';
+      sideColor = '#7a5a38';
+      rimColor = '#f3e6c8';
     } else {
-      topLight = '#8fe268';
-      topDark = '#56b544';
+      topLight = '#9ad36a';
+      topDark = '#5eae45';
       sideColor = '#347d2a';
-      rimColor = '#ccf7a8';
+      rimColor = '#d7f5b0';
     }
 
     const botPts = pts.map((p) => ({ x: p.x, y: p.y + depth }));
@@ -2638,6 +2753,20 @@
       const tileCost = (tile.owner === 'player' && !tile.unit) ? state.getTileSummonCost(tile) : null;
       const tileAffordable = tileCost != null && state.gold >= tileCost;
       drawHexTile(ctx, tile, state.hexR, t, tileAffordable, tileCost, ownerRaceId, isFront);
+      if (tile.chest && !tile.unit) drawChest(ctx, tile, state.hexR, t);
+      if (!tile.unit && tile.owner === 'neutral' && (tile.col + ',' + tile.row === '0,4' || tile.col + ',' + tile.row === '3,7' || tile.col + ',' + tile.row === '6,6')) {
+        const label = tile.lane === 'top' ? '上路' : tile.lane === 'bot' ? '下路' : '中路';
+        ctx.save();
+        ctx.font = '900 ' + Math.max(10, Math.round(state.hexR * 0.38)) + 'px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(60, 36, 12, 0.55)';
+        ctx.strokeText(label, tile.x, tile.y + 1);
+        ctx.fillStyle = 'rgba(255, 248, 230, 0.92)';
+        ctx.fillText(label, tile.x, tile.y + 1);
+        ctx.restore();
+      }
     }
 
     drawPlaguePools(ctx, state.plaguePools, state.hexR, t);

@@ -5,8 +5,28 @@
   const { ISO_Y, renderFrame } = global.HEX_RENDERER;
 
   const STORAGE_KEY = 'hex_warcraft_v1';
-  const COLS = 6;
-  const ROWS = 11;
+  const COLS = 7;
+  const ROWS = 12;
+  const P_CIT = [1, 10];
+  const E_CIT = [5, 1];
+
+  // 3-lane Summoner's-Rift style map. # = impassable forest/cliff divider.
+  // T/M/B = top / mid / bot lane. P/E = home bases (all lanes meet here).
+  const MAP_ROWS = [
+    'TTTTTTE',
+    'TTT#EEE',
+    'TTT#MEE',
+    'TT##M#B',
+    'TT##M#B',
+    'T###M#B',
+    'TT##M#B',
+    'TT#MM#B',
+    'PT#M##B',
+    'PPMMBBB',
+    'PPPBBBB',
+    'PPBBBBB'
+  ];
+  const CHEST_CELLS = new Set(['0,1', '6,10']);
 
   // Progressive Difficulty Curve (Stage 1 -> Stage 5+)
   function getStageConfig(stageNum) {
@@ -292,6 +312,7 @@
     plagueTicks: 0,
     shake: 0,
     enemyDecisionTimer: 1.4,
+    enemyLaneCursor: 0,
     fireworkTimer: 0,
     lastSynergyLv: 0,
     nextUid: 1,
@@ -315,6 +336,7 @@
     isFrontlineHex(tile) {
       if (!tile || tile.owner !== 'player' || tile.unit) return false;
       for (const nb of getNeighbors(tile)) {
+        if (nb.obstacle) continue;
         if (nb.owner !== 'player') return true;
       }
       for (const t of this.tiles) {
@@ -341,13 +363,15 @@
 
     canTileRollMine(tile, team) {
       if (!tile) return false;
-      const ownCit = team === 'player' ? tileAtColRow(1, 9) : tileAtColRow(4, 1);
-      const oppCit = team === 'player' ? tileAtColRow(4, 1) : tileAtColRow(1, 9);
+      const ownCit = team === 'player' ? tileAtColRow(P_CIT[0], P_CIT[1]) : tileAtColRow(E_CIT[0], E_CIT[1]);
+      const oppCit = team === 'player' ? tileAtColRow(E_CIT[0], E_CIT[1]) : tileAtColRow(P_CIT[0], P_CIT[1]);
       const enemyTeam = team === 'player' ? 'enemy' : 'player';
       if (!ownCit || !oppCit) return false;
       if (hexDist(tile, ownCit) > 3) return false;
       if (hexDist(tile, oppCit) < 5) return false;
+      if (tile.obstacle) return false;
       for (const nb of getNeighbors(tile)) {
+        if (nb.obstacle) continue;
         if (nb.owner === enemyTeam) return false;
         if (nb.unit && nb.unit.team === enemyTeam) return false;
       }
@@ -579,19 +603,27 @@
   function buildBoard() {
     state.tiles = [];
     state.tileMap.clear();
-    const skip = new Set(['0,0', '5,0', '0,10', '5,10']);
-
     for (let row = 0; row < ROWS; row++) {
       for (let col = 0; col < COLS; col++) {
-        if (skip.has(col + ',' + row)) continue;
         const { q, r } = offsetToAxial(col, row);
+        const mark = (MAP_ROWS[row] || '')[col] || '#';
+        const obstacle = mark === '#';
+        const lane = obstacle ? 'wall'
+          : mark === 'T' ? 'top'
+          : mark === 'B' ? 'bot'
+          : mark === 'M' ? 'mid'
+          : 'base';
         const tile = {
           col,
           row,
           q,
           r,
           key: q + ',' + r,
-          owner: 'neutral',
+          owner: obstacle ? 'obstacle' : 'neutral',
+          obstacle,
+          lane,
+          chest: CHEST_CELLS.has(col + ',' + row),
+          chestClaimed: { player: false, enemy: false },
           unit: null,
           x: 0,
           y: 0,
@@ -707,36 +739,37 @@
 
     // Player starting territory (bottom-left)
     const pCoords = [
-      [1, 9], [0, 9], [2, 9], [1, 10], [2, 10], [0, 8], [1, 8]
+      [1, 10], [0, 10], [2, 10], [0, 9], [1, 9], [2, 9],
+      [0, 8], [1, 8], [0, 11], [1, 11], [2, 11], [3, 10]
     ];
     for (const c of pCoords) {
       const t = tileAtColRow(c[0], c[1]);
       if (t) t.owner = 'player';
     }
-    const pCitTile = tileAtColRow(1, 9);
+    const pCitTile = tileAtColRow(P_CIT[0], P_CIT[1]);
     pCitTile.unit = createUnitFromDef(pRace.citadel, 'player', pRace.id, true);
 
     // Enemy starting territory (kept in enemy half so battles clash naturally in mid-board)
     const eCoords = [
-      [4, 1], [3, 1], [5, 1], [3, 0], [4, 0], [4, 2], [5, 2], [3, 2],
-      [3, 3], [4, 3]
+      [5, 1], [4, 1], [6, 1], [6, 0], [5, 0], [4, 0],
+      [4, 2], [5, 2], [6, 2], [6, 3], [3, 0]
     ];
     if (cfg.stage >= 3) {
-      eCoords.push([2, 3], [3, 4]);
+      eCoords.push([2, 1], [4, 3], [6, 4]);
     }
     for (const c of eCoords) {
       const t = tileAtColRow(c[0], c[1]);
       if (t) t.owner = 'enemy';
     }
 
-    const eCitTile = tileAtColRow(4, 1);
+    const eCitTile = tileAtColRow(E_CIT[0], E_CIT[1]);
     const eCitDef = Object.assign({}, eRace.citadel, { hp: Math.round(eRace.citadel.hp * cfg.citadelHpMult) });
     eCitTile.unit = createUnitFromDef(eCitDef, 'enemy', eRace.id, true);
 
     // Place initial enemy backline mine on Stage 3+
     const eMineDef = eRace.units.find((u) => u.kind === 'mine');
     if (cfg.startWithMine && eMineDef) {
-      const mTile = tileAtColRow(4, 0);
+      const mTile = tileAtColRow(6, 1);
       if (mTile && !mTile.unit) {
         mTile.unit = createScaledEnemyUnit(eMineDef, eRace.id, cfg, 1);
       }
@@ -745,12 +778,12 @@
     // Place initial enemy defenders/outposts
     const ePool = eRace.units.filter((u) => u.kind !== 'mine');
     const starters = [
-      { pos: [3, 2], idx: 2 }, // inner ranged/tower
-      { pos: [4, 2], idx: 3 }, // inner tower/siege
-      { pos: [3, 3], idx: 0 }, // mid melee defender
-      { pos: [4, 3], idx: 1 }, // Stage 3+ second ranged/melee
-      { pos: [2, 3], idx: 2 }, // Stage 4+ flank defender
-      { pos: [3, 4], idx: 0 }  // Stage 5+ vanguard
+      { pos: [4, 2], idx: 2 }, // mid mouth
+      { pos: [2, 1], idx: 3 }, // top lane
+      { pos: [6, 3], idx: 0 }, // bot lane
+      { pos: [4, 3], idx: 1 }, // mid defender
+      { pos: [1, 2], idx: 2 }, // top flank
+      { pos: [6, 4], idx: 0 }  // bot flank
     ];
     const starterCount = Math.min(starters.length, cfg.starters);
     for (let i = 0; i < starterCount; i++) {
@@ -863,7 +896,7 @@
   }
 
   function flipTileTo(tile, newOwner) {
-    if (!tile || tile.owner === newOwner) return false;
+    if (!tile || tile.obstacle || tile.owner === newOwner) return false;
     const prev = tile.owner;
     tile.owner = newOwner;
     tile.flipAnim = 1;
@@ -891,13 +924,13 @@
     }
     if (emptyFriendly > 0 || mobileAlive > 0) return null;
 
-    const oppCit = team === 'player' ? tileAtColRow(4, 1) : tileAtColRow(1, 9);
+    const oppCit = team === 'player' ? tileAtColRow(E_CIT[0], E_CIT[1]) : tileAtColRow(P_CIT[0], P_CIT[1]);
     const cands = [];
     const seen = new Set();
     for (const t of state.tiles) {
       if (t.owner !== team) continue;
       for (const nb of getNeighbors(t)) {
-        if (nb.owner === 'neutral' && !nb.unit && !seen.has(nb.key)) {
+        if (!nb.obstacle && nb.owner === 'neutral' && !nb.unit && !seen.has(nb.key)) {
           seen.add(nb.key);
           cands.push(nb);
         }
@@ -921,6 +954,7 @@
     const def = rollBlindBoxUnit(race, tile);
     const unit = createUnitFromDef(def, 'player', race.id, false);
     tile.unit = unit;
+    assignUnitLane(unit, tile);
     state.totalSummons++;
 
     SFX.summon();
@@ -1224,13 +1258,13 @@
       : ('🔥 ' + eRace.icon + ' ' + eRace.name + '决死反扑！');
     showToast(msg, true);
 
-    const eCit = tileAtColRow(4, 1);
-    const pCit = tileAtColRow(1, 9);
+    const eCit = tileAtColRow(E_CIT[0], E_CIT[1]);
+    const pCit = tileAtColRow(P_CIT[0], P_CIT[1]);
 
     // Reclaim 1-2 empty tiles contiguous with Enemy Citadel if enemy is boxed in
     for (let k = 0; k < (waveNum === 2 ? 2 : 1); k++) {
       const emptyNearBase = state.tiles
-        .filter((t) => !t.unit && t.owner !== 'enemy' && hexDist(t, eCit) <= 2 && hasAdjacentOwnedHex(t, 'enemy'))
+        .filter((t) => !t.obstacle && !t.unit && t.owner !== 'enemy' && hexDist(t, eCit) <= 2 && hasAdjacentOwnedHex(t, 'enemy'))
         .sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
       if (emptyNearBase.length > 0) {
         flipTileTo(emptyNearBase[0], 'enemy');
@@ -1345,7 +1379,7 @@
         }
       }
     } else if (ult.id === 'starfall') {
-      const pCit = tileAtColRow(1, 9);
+      const pCit = tileAtColRow(P_CIT[0], P_CIT[1]);
       const enemies = state.tiles
         .filter((t) => t.unit && t.unit.team === 'enemy')
         .sort((a, b) => {
@@ -1360,7 +1394,7 @@
         applyDamage(et, dmg, 'player', 'nightelf', { vsBuilding: 1, isUlt: true });
       }
     } else if (ult.id === 'army_of_dead') {
-      const eCit = tileAtColRow(4, 1);
+      const eCit = tileAtColRow(E_CIT[0], E_CIT[1]);
       // Burst heal all friendly Undead
       for (const t of state.tiles) {
         if (t.unit && t.unit.team === 'player') {
@@ -1376,7 +1410,7 @@
         .sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
       if (cands.length < 5) {
         const extra = state.tiles
-          .filter((t) => t.owner === 'neutral' && !t.unit && hasAdjacentOwnedHex(t, 'player'))
+          .filter((t) => !t.obstacle && t.owner === 'neutral' && !t.unit && hasAdjacentOwnedHex(t, 'player'))
           .sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
         cands = cands.concat(extra);
       }
@@ -1595,8 +1629,8 @@
     state.enemyDecisionTimer = cfg.thinkInterval;
 
     const eRace = RACES[state.enemyRaceId];
-    const pCit = tileAtColRow(1, 9);
-    const eCit = tileAtColRow(4, 1);
+    const pCit = tileAtColRow(P_CIT[0], P_CIT[1]);
+    const eCit = tileAtColRow(E_CIT[0], E_CIT[1]);
 
     const emptyRed = state.tiles.filter((t) => t.owner === 'enemy' && !t.unit);
     let enemyCombat = 0;
@@ -1657,14 +1691,37 @@
     const deployCost = state.getEnemyDeployCost();
     if (emptyRed.length > 0 && enemyTotal < cfg.maxUnits && state.enemyGold >= deployCost) {
       state.enemyGold -= deployCost;
-      emptyRed.sort((a, b) => {
-        if (baseUnderThreat) {
-          return hexDist(a, eCit) - hexDist(b, eCit);
+      // 3-lane awareness: answer the lane the player is pushing, otherwise rotate Top / Mid / Bot.
+      const lanePressure = { top: 0, mid: 0, bot: 0 };
+      const laneEnemy = { top: 0, mid: 0, bot: 0 };
+      for (const t of state.tiles) {
+        if (!t.unit || t.unit.isCitadel || t.obstacle) continue;
+        const ln = (t.lane === 'top' || t.lane === 'mid' || t.lane === 'bot') ? t.lane : laneForTile(t, t.unit.team);
+        if (t.unit.team === 'player') lanePressure[ln] = (lanePressure[ln] || 0) + 1;
+        else if (t.unit.team === 'enemy' && t.unit.kind !== 'mine') laneEnemy[ln] = (laneEnemy[ln] || 0) + 1;
+      }
+      const lanes = ['top', 'mid', 'bot'];
+      let focusLane = lanes[state.enemyLaneCursor % 3];
+      state.enemyLaneCursor = (state.enemyLaneCursor + 1) % 3;
+      let worstGap = -Infinity;
+      for (const ln of lanes) {
+        const gap = (lanePressure[ln] || 0) - (laneEnemy[ln] || 0);
+        if (gap > worstGap) {
+          worstGap = gap;
+          if (gap >= 1) focusLane = ln;
         }
+      }
+      const laneOfEmpty = (t) => (t.lane === 'top' || t.lane === 'mid' || t.lane === 'bot') ? t.lane : laneForTile(t, 'enemy');
+      emptyRed.sort((a, b) => {
+        const aFocus = laneOfEmpty(a) === focusLane ? 0 : 1;
+        const bFocus = laneOfEmpty(b) === focusLane ? 0 : 1;
+        if (aFocus !== bFocus) return aFocus - bFocus;
+        if (baseUnderThreat) return hexDist(a, eCit) - hexDist(b, eCit);
         return hexDist(a, pCit) - hexDist(b, pCit);
       });
-      const pickPool = Math.min(2, emptyRed.length);
-      const spot = emptyRed[Math.floor(Math.random() * pickPool)];
+      const focused = emptyRed.filter((t) => laneOfEmpty(t) === focusLane);
+      const pool = focused.length > 0 ? focused : emptyRed;
+      const spot = pool[Math.floor(Math.random() * Math.min(2, pool.length))];
       const def = pickEnemyCombatDef(eRace, cfg, baseUnderThreat);
       spot.unit = createScaledEnemyUnit(def, eRace.id, cfg, 1);
       spawnBurst(spot.x, spot.y - 6, '#f87171', 8, 48, false);
@@ -1689,8 +1746,8 @@
 
     const baseCost = state.getBlindBoxCost();
     const emptyBlue = state.tiles.filter((t) => t.owner === 'player' && !t.unit);
-    const eCit = tileAtColRow(4, 1);
-    const pCit = tileAtColRow(1, 9);
+    const eCit = tileAtColRow(E_CIT[0], E_CIT[1]);
+    const pCit = tileAtColRow(P_CIT[0], P_CIT[1]);
 
     let mines = 0;
     for (const t of state.tiles) {
@@ -1717,9 +1774,18 @@
       const candidates = (mines < 2 && state.totalSummons < 5)
         ? emptyBlue.filter((t) => state.canTileRollMine(t, 'player'))
         : emptyBlue;
-      const list = candidates.length > 0 ? [...candidates] : [...emptyBlue];
+      let list = candidates.length > 0 ? [...candidates] : [...emptyBlue];
+      const earlyMine = mines < 2 && state.totalSummons < 5;
+      if (!earlyMine) {
+        const lanes = ['top', 'mid', 'bot'];
+        const want = lanes[(state.playerLaneCursor || 0) % 3];
+        state.playerLaneCursor = ((state.playerLaneCursor || 0) + 1) % 3;
+        const laneOf = (t) => (t.lane === 'top' || t.lane === 'mid' || t.lane === 'bot') ? t.lane : laneForTile(t, 'player');
+        const focused = list.filter((t) => laneOf(t) === want);
+        if (focused.length > 0) list = focused;
+      }
       list.sort((a, b) => {
-        if (mines < 2 && state.totalSummons < 5) {
+        if (earlyMine) {
           return hexDist(a, pCit) - hexDist(b, pCit);
         }
         const da = hexDist(a, eCit);
@@ -1762,45 +1828,126 @@
     }
   }
 
-  function tryAdvanceSoldier(tile, unit) {
-    const oppCit = unit.team === 'player' ? tileAtColRow(4, 1) : tileAtColRow(1, 9);
-    const goalTile = findNearestEnemyTile(tile, unit.team, 99) || oppCit;
-    if (!goalTile) return false;
+  function laneForTile(tile, team) {
+    if (!tile || tile.obstacle) return 'mid';
+    if (tile.lane === 'top' || tile.lane === 'mid' || tile.lane === 'bot') return tile.lane;
+    // Home-base hexes feed a lane by which exit they sit beside.
+    if (team === 'player') {
+      if (tile.col <= 0 || (tile.col <= 1 && tile.row <= 8)) return 'top';
+      if (tile.row >= 11 || tile.col >= 3 || (tile.col >= 2 && tile.row >= 10)) return 'bot';
+      return 'mid';
+    }
+    if (tile.row <= 0 || (tile.col <= 3 && tile.row <= 1)) return 'top';
+    if (tile.col >= 6 || (tile.col >= 6 && tile.row <= 3)) return 'bot';
+    if (tile.col >= 6) return 'bot';
+    return 'mid';
+  }
 
-    const curDist = hexDist(tile, goalTile);
-    const curCitDist = oppCit ? hexDist(tile, oppCit) : curDist;
-    const freeNeighbors = getNeighbors(tile).filter((nb) => !nb.unit);
+  function assignUnitLane(unit, tile) {
+    if (!unit || unit.isCitadel) return;
+    if (!unit.lane) unit.lane = laneForTile(tile, unit.team);
+  }
+
+  function walkableNeighbors(tile) {
+    return getNeighbors(tile).filter((nb) => !nb.obstacle);
+  }
+
+  function laneStepCost(tile, preferred) {
+    if (!preferred || !tile || tile.lane === 'base' || tile.lane === preferred) return 1;
+    return 5;
+  }
+
+  function pathField(goal, preferred) {
+    const dist = new Map();
+    if (!goal || goal.obstacle) return dist;
+    const open = [{ tile: goal, d: 0 }];
+    dist.set(goal.key, 0);
+    while (open.length) {
+      let bi = 0;
+      for (let i = 1; i < open.length; i++) if (open[i].d < open[bi].d) bi = i;
+      const cur = open.splice(bi, 1)[0];
+      if (cur.d !== dist.get(cur.tile.key)) continue;
+      for (const nb of walkableNeighbors(cur.tile)) {
+        const nd = cur.d + laneStepCost(nb, preferred);
+        const prev = dist.has(nb.key) ? dist.get(nb.key) : Infinity;
+        if (nd < prev) {
+          dist.set(nb.key, nd);
+          open.push({ tile: nb, d: nd });
+        }
+      }
+    }
+    return dist;
+  }
+
+  function chooseMarchGoal(tile, unit) {
+    const oppCit = unit.team === 'player' ? tileAtColRow(E_CIT[0], E_CIT[1]) : tileAtColRow(P_CIT[0], P_CIT[1]);
+    const preferred = unit.lane || laneForTile(tile, unit.team);
+    let best = null;
+    let bestScore = Infinity;
+    for (const t of state.tiles) {
+      if (!t.unit || t.unit.team === unit.team || t.obstacle) continue;
+      const sameLane = t.lane === preferred || t.lane === 'base';
+      const score = hexDist(tile, t) + (sameLane ? 0 : 6);
+      if (score < bestScore) {
+        bestScore = score;
+        best = t;
+      }
+    }
+    if (best && (best.lane === preferred || best.lane === 'base' || hexDist(tile, best) <= 3)) return best;
+    return oppCit || best;
+  }
+
+  function grantChest(tile, team) {
+    if (!tile || !tile.chest || !tile.chestClaimed || tile.chestClaimed[team]) return;
+    tile.chestClaimed[team] = true;
+    if (team === 'player') {
+      state.gold += 25;
+      addFloatingText(tile.x, tile.y - 26, '宝箱 +25🪙', '#fde047', 13);
+    } else {
+      state.enemyGold += 25;
+      addFloatingText(tile.x, tile.y - 26, '敌获宝箱 +25', '#fca5a5', 12);
+    }
+    spawnBurst(tile.x, tile.y - 6, '#facc15', 12, 60, true);
+  }
+
+  function tryAdvanceSoldier(tile, unit) {
+    assignUnitLane(unit, tile);
+    const preferred = unit.lane || 'mid';
+    const goalTile = chooseMarchGoal(tile, unit);
+    if (!goalTile || goalTile.obstacle) return false;
+
+    const field = pathField(goalTile, preferred);
+    const here = field.has(tile.key) ? field.get(tile.key) : Infinity;
+    const freeNeighbors = walkableNeighbors(tile).filter((nb) => !nb.unit);
     if (freeNeighbors.length === 0) return false;
 
-    // Prefer neighbors that strictly reduce distance to nearest enemy / enemy citadel
-    let cands = freeNeighbors.filter((nb) => hexDist(nb, goalTile) < curDist);
-
-    // If direct path is congested by allies, allow a non-oscillating flank step onto unclaimed/closer-to-citadel hex
+    let cands = freeNeighbors.filter((nb) => {
+      const d = field.has(nb.key) ? field.get(nb.key) : Infinity;
+      return d < here;
+    });
     if (cands.length === 0) {
       cands = freeNeighbors.filter((nb) => {
         if (nb.key === unit.lastTileKey) return false;
-        const dGoal = hexDist(nb, goalTile);
-        const dCit = oppCit ? hexDist(nb, oppCit) : dGoal;
-        return dGoal <= curDist && (dCit < curCitDist || nb.owner !== unit.team);
+        const d = field.has(nb.key) ? field.get(nb.key) : Infinity;
+        return d <= here + 1 && nb.owner !== unit.team;
       });
     }
     if (cands.length === 0) return false;
 
     cands.sort((a, b) => {
-      const da = hexDist(a, goalTile);
-      const db = hexDist(b, goalTile);
+      const da = field.has(a.key) ? field.get(a.key) : Infinity;
+      const db = field.has(b.key) ? field.get(b.key) : Infinity;
       if (da !== db) return da - db;
-      // Prefer stepping onto neutral or opponent hexes to paint territory underfoot
+      const laneA = (a.lane === preferred || a.lane === 'base') ? 0 : 1;
+      const laneB = (b.lane === preferred || b.lane === 'base') ? 0 : 1;
+      if (laneA !== laneB) return laneA - laneB;
       const expA = a.owner !== unit.team ? 0 : 1;
       const expB = b.owner !== unit.team ? 0 : 1;
-      if (expA !== expB) return expA - expB;
-      if (oppCit) {
-        return hexDist(a, oppCit) - hexDist(b, oppCit);
-      }
-      return 0;
+      return expA - expB;
     });
 
     const dest = cands[0];
+    if (dest.obstacle) return false;
     dest.unit = unit;
     tile.unit = null;
     unit.lastTileKey = tile.key;
@@ -1812,11 +1959,15 @@
     state.movesCount++;
     if (unit.id === 'ne_ancient') state.ancientMoves++;
 
-    // Foot Capture (踩地占格): stepping onto neutral or opponent hex paints it immediately!
+    if (dest.lane === 'top' || dest.lane === 'mid' || dest.lane === 'bot') unit.lane = dest.lane;
+
     if (dest.owner !== unit.team) {
       flipTileTo(dest, unit.team);
       state.footCaptures++;
+      grantChest(dest, unit.team);
       checkBoardConquest();
+    } else {
+      grantChest(dest, unit.team);
     }
     return true;
   }
@@ -1882,7 +2033,7 @@
     if (state.phase !== 'playing') return;
 
     // Player base passive income (10/s + Citadel tier income: +6 / +14 / +24)
-    const pCitTileNow = tileAtColRow(1, 9);
+    const pCitTileNow = tileAtColRow(P_CIT[0], P_CIT[1]);
     const citInc = (pCitTileNow && pCitTileNow.unit && pCitTileNow.unit.isCitadel) ? (pCitTileNow.unit.income || 6) : 6;
     state.gold += (10 + citInc) * dt;
 
