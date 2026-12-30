@@ -481,7 +481,6 @@
       ctx.fillStyle = gold;
       ctx.fill();
       ctx.stroke();
-
     } else if (raceId === 'orc') {
       // Orgrimmar Spiked Fortress: red-iron plated bunker, huge bone tusks, blazing brazier & iron spikes
       ctx.strokeStyle = INK;
@@ -2118,7 +2117,25 @@
     ctx.restore();
   }
 
-  function drawUnit(ctx, unit, tile, r, time, showUpgradeHint, upgradeCost) {
+  // Approximate top of each refined model, used to fit shield effects.
+  const MODEL_BODY_TOP = {
+    human_mine: -15, human_footman: -23, human_rifleman: -18, human_tower: -47,
+    human_mortar: -20, human_gryphon: -34,
+    orc_mine: -21, orc_grunt: -20, orc_raider: -21, orc_headhunter: -29,
+    orc_totem: -40, orc_catapult: -32,
+    ne_mine: -17, ne_treant: -21, ne_archer: -19, ne_huntress: -19,
+    ne_ancient: -36, ne_glaive: -23,
+    ud_mine: -22, ud_ghoul: -12, ud_fiend: -10, ud_ziggurat: -28,
+    ud_abom: -19, ud_meatwagon: -22, ud_skeleton: -17
+  };
+  const CITADEL_BODY_TOP = {
+    human: [-39, -44, -52],
+    orc: [-33, -44, -37],
+    nightelf: [-32, -36, -43],
+    undead: [-32, -39, -49]
+  };
+
+  function drawUnit(ctx, unit, tile, r, time, showUpgradeHint, upgradeCost, pass) {
     const s = Math.max(0.74, r / 30);
     const pop = unit.spawnAnim > 0 ? 1 + Math.sin(unit.spawnAnim * Math.PI) * 0.25 : 1;
     const bounce = unit.kind === 'mine' ? 0 : Math.sin(time * 3.8 + unit.animOffset) * 1.2;
@@ -2134,102 +2151,143 @@
       hopArc = Math.sin(mp * Math.PI) * 9 * s;
     }
 
+    // Keep wide models and their badges inside the canvas near the side edges.
+    if (window.HEX_UNIT_MODELS && ctx.canvas) {
+      const transform = ctx.getTransform ? ctx.getTransform() : null;
+      const dpr = transform && transform.a > 0 ? transform.a : 1;
+      const canvasW = ctx.canvas.width / dpr;
+      const margin = (unit.isCitadel ? 31 : 27) * s * pop;
+      if (canvasW > margin * 2) drawX = Math.max(margin, Math.min(canvasW - margin, drawX));
+    }
+
     ctx.save();
     ctx.translate(drawX, drawY - 4 * s + bounce - hopArc);
 
-    // Shadow
-    ctx.beginPath();
-    ctx.ellipse(0, 10 * s + hopArc * 0.85, (unit.isCitadel ? 20 : 12.5) * s, (unit.isCitadel ? 9 : 6) * s, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-    ctx.fill();
-
-    // Orc Bloodlust Frenzy red aura
-    if (unit.isFrenzy) {
-      ctx.save();
-      const fp = 0.50 + 0.35 * Math.sin(time * 11 + unit.animOffset);
+    if (pass !== 'overlay') {
+      // Shadow
       ctx.beginPath();
-      ctx.ellipse(0, 6 * s, 16 * s, 8.5 * s, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(239, 68, 68, ' + fp.toFixed(2) + ')';
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(239, 68, 68, ' + (fp * 0.25).toFixed(2) + ')';
+      ctx.ellipse(0, 10 * s + hopArc * 0.85, (unit.isCitadel ? 20 : 12.5) * s, (unit.isCitadel ? 9 : 6) * s, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
       ctx.fill();
+
+      // Orc Bloodlust Frenzy red aura
+      if (unit.isFrenzy) {
+        ctx.save();
+        const fp = 0.50 + 0.35 * Math.sin(time * 11 + unit.animOffset);
+        ctx.beginPath();
+        ctx.ellipse(0, 6 * s, 16 * s, 8.5 * s, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(239, 68, 68, ' + fp.toFixed(2) + ')';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(239, 68, 68, ' + (fp * 0.25).toFixed(2) + ')';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // The refined models draw their own team-colored base rings.
+      if (!window.HEX_UNIT_MODELS) {
+        ctx.beginPath();
+        ctx.ellipse(0, 8 * s, (unit.isCitadel ? 19 : 12) * s, (unit.isCitadel ? 8.5 : 5.5) * s, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = unit.team === 'player' ? 'rgba(130, 215, 255, 0.90)' : 'rgba(255, 115, 115, 0.90)';
+        ctx.lineWidth = unit.star >= 2 ? 2.6 : 1.7;
+        ctx.stroke();
+
+      }
+
+      ctx.save();
+      ctx.scale(s * pop, s * pop);
+      if (unit.isCitadel) {
+        window.HEX_UNIT_MODELS ? window.HEX_UNIT_MODELS.drawCitadel(ctx, unit, { time, team: unit.team, star: unit.star, atkAnim: unit.atkAnim }) : drawCitadelSprite(ctx, unit.raceId, unit.team, time, unit.star);
+      } else {
+        window.HEX_UNIT_MODELS ? window.HEX_UNIT_MODELS.drawUnit(ctx, unit, { time: time + unit.animOffset, team: unit.team, star: unit.star, atkAnim: unit.atkAnim }) : drawRaceUnitSprite(ctx, unit.sprite, unit.team, time + unit.animOffset, unit.atkAnim);
+      }
+
+      // Human Golden Holy Shield bubble
+      if (unit.shield > 0) {
+        ctx.save();
+        const sp = 0.65 + 0.25 * Math.sin(time * 6 + unit.animOffset);
+        ctx.beginPath();
+        if (window.HEX_UNIT_MODELS) {
+          const tier = Math.max(1, Math.min(3, Math.round(Number(unit.star) || 1)));
+          const bodyTop = unit.isCitadel
+            ? (CITADEL_BODY_TOP[unit.raceId] || CITADEL_BODY_TOP.human)[tier - 1]
+            : (MODEL_BODY_TOP[unit.sprite] === undefined ? -23 : MODEL_BODY_TOP[unit.sprite]);
+          const cy = (bodyTop + 12) / 2;
+          const ry = Math.max(unit.isCitadel ? 21 : 14.5, (12 - bodyTop) / 2 + 2);
+          ctx.ellipse(0, cy, unit.isCitadel ? 27 : 19, ry, 0, 0, Math.PI * 2);
+        } else {
+          ctx.ellipse(0, -3, unit.isCitadel ? 23 : 15.5, unit.isCitadel ? 21 : 14.5, 0, 0, Math.PI * 2);
+        }
+        ctx.strokeStyle = 'rgba(250, 204, 21, ' + sp.toFixed(2) + ')';
+        ctx.lineWidth = unit.isCitadel ? 2.6 : 2.0;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(254, 240, 138, ' + (sp * 0.16).toFixed(2) + ')';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Ensnare brown net overlay
+      if (unit.ensnareTimer > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-11, -7); ctx.lineTo(11, 7);
+        ctx.moveTo(-11, 0); ctx.lineTo(11, -2);
+        ctx.moveTo(-10, 7); ctx.lineTo(10, -7);
+        ctx.moveTo(-5, -9); ctx.lineTo(-4, 9);
+        ctx.moveTo(5, -9); ctx.lineTo(4, 9);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Poison green bubbles
+      if (unit.poisonTimer > 0) {
+        ctx.save();
+        ctx.fillStyle = '#4ade80';
+        const pb = (time * 10 + unit.animOffset) % 8;
+        ctx.beginPath();
+        ctx.arc(-6, -4 - pb, 2.2, 0, Math.PI * 2);
+        ctx.arc(6, -1 - ((pb + 4) % 8), 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (unit.hitFlash > 0) {
+        const a = unit.hitFlash * 0.65;
+        const g = ctx.createRadialGradient(0, -6, 2, 0, -6, 18);
+        g.addColorStop(0, 'rgba(255, 255, 255, ' + a.toFixed(2) + ')');
+        g.addColorStop(1, 'rgba(255, 230, 140, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, -6, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
-    // Team ring
-    ctx.beginPath();
-    ctx.ellipse(0, 8 * s, (unit.isCitadel ? 19 : 12) * s, (unit.isCitadel ? 8.5 : 5.5) * s, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = unit.team === 'player' ? 'rgba(130, 215, 255, 0.90)' : 'rgba(255, 115, 115, 0.90)';
-    ctx.lineWidth = unit.star >= 2 ? 2.6 : 1.7;
-    ctx.stroke();
-
-    ctx.save();
-    ctx.scale(s * pop, s * pop);
-    if (unit.isCitadel) {
-      drawCitadelSprite(ctx, unit.raceId, unit.team, time, unit.star);
-    } else {
-      drawRaceUnitSprite(ctx, unit.sprite, unit.team, time + unit.animOffset, unit.atkAnim);
-    }
-
-    // Human Golden Holy Shield bubble
-    if (unit.shield > 0) {
-      ctx.save();
-      const sp = 0.65 + 0.25 * Math.sin(time * 6 + unit.animOffset);
-      ctx.beginPath();
-      ctx.ellipse(0, -3, unit.isCitadel ? 23 : 15.5, unit.isCitadel ? 21 : 14.5, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(250, 204, 21, ' + sp.toFixed(2) + ')';
-      ctx.lineWidth = unit.isCitadel ? 2.6 : 2.0;
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(254, 240, 138, ' + (sp * 0.16).toFixed(2) + ')';
-      ctx.fill();
+    if (pass === 'model') {
       ctx.restore();
+      return;
     }
 
-    // Ensnare brown net overlay
-    if (unit.ensnareTimer > 0) {
-      ctx.save();
-      ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-11, -7); ctx.lineTo(11, 7);
-      ctx.moveTo(-11, 0); ctx.lineTo(11, -2);
-      ctx.moveTo(-10, 7); ctx.lineTo(10, -7);
-      ctx.moveTo(-5, -9); ctx.lineTo(-4, 9);
-      ctx.moveTo(5, -9); ctx.lineTo(4, 9);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Poison green bubbles
-    if (unit.poisonTimer > 0) {
-      ctx.save();
-      ctx.fillStyle = '#4ade80';
-      const pb = (time * 10 + unit.animOffset) % 8;
-      ctx.beginPath();
-      ctx.arc(-6, -4 - pb, 2.2, 0, Math.PI * 2);
-      ctx.arc(6, -1 - ((pb + 4) % 8), 1.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    if (unit.hitFlash > 0) {
-      const a = unit.hitFlash * 0.65;
-      const g = ctx.createRadialGradient(0, -6, 2, 0, -6, 18);
-      g.addColorStop(0, 'rgba(255, 255, 255, ' + a.toFixed(2) + ')');
-      g.addColorStop(1, 'rgba(255, 230, 140, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, -6, 18, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+    const refined = !!window.HEX_UNIT_MODELS;
+    const hasBar = unit.isCitadel || unit.hp < unit.maxHp || unit.shield > 0;
+    const barH = unit.isCitadel ? (refined ? 5 : 6) : (refined ? 4 : 4.5);
+    const hasUpgrade = showUpgradeHint && unit.team === 'player' && unit.star < 3;
+    const badgeRowY = (unit.isCitadel ? 16 : 11.5) * s;
 
     // Star badge
     if (unit.star > 1) {
       const stText = unit.star === 3 ? '★3' : '★2';
       ctx.save();
-      drawRoundRect(ctx, 4 * s, 1 * s, 20, 12.5, 6);
+      // Place the star and upgrade badges side by side when both are visible.
+      const paired = refined && hasUpgrade;
+      const badgeW = paired ? 17 : 20;
+      const badgeH = refined ? 11 : 12.5;
+      const badgeX = paired ? 7.5 : (refined ? 5 * s : 4 * s);
+      const badgeY = refined ? badgeRowY : 1 * s;
+      drawRoundRect(ctx, badgeX, badgeY, badgeW, badgeH, 5);
       if (unit.team === 'enemy') {
         ctx.fillStyle = unit.star === 3 ? '#9333ea' : '#dc2626';
         ctx.strokeStyle = '#fde047';
@@ -2244,14 +2302,19 @@
       ctx.font = '900 9px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(stText, 4 * s + 10, 1 * s + 6.8);
+      ctx.fillText(stText, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5, badgeW - 2);
       ctx.restore();
     }
 
     // Per-unit upgrade badge
     if (showUpgradeHint && unit.team === 'player' && unit.star < 3) {
       ctx.save();
-      drawRoundRect(ctx, -18, 7 * s, 36, 13, 6);
+      const paired = !!window.HEX_UNIT_MODELS && unit.star > 1;
+      const upX = paired ? -24.5 : -18;
+      const upW = paired ? 31 : 36;
+      const upH = refined ? 11 : 13;
+      const upY = refined ? badgeRowY : 7 * s;
+      drawRoundRect(ctx, upX, upY, upW, upH, 5);
       ctx.fillStyle = 'rgba(20, 42, 74, 0.94)';
       ctx.fill();
       ctx.strokeStyle = '#ffe066';
@@ -2261,15 +2324,29 @@
       ctx.font = '900 9px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('⬆' + upgradeCost, 0, 7 * s + 7);
+      ctx.fillText('⬆' + upgradeCost, upX + upW / 2, upY + upH / 2 + 0.5, upW - 4);
       ctx.restore();
     }
 
     // HP & Shield bar
-    if (unit.isCitadel || unit.hp < unit.maxHp || unit.shield > 0) {
+    if (hasBar) {
       const bw = unit.isCitadel ? 38 : 26;
-      const bh = unit.isCitadel ? 6 : 4.5;
-      const by = unit.isCitadel ? -32 * s : -23 * s;
+      const bh = barH;
+      let by = unit.isCitadel ? -32 * s : -23 * s;
+      if (refined) {
+        const tier = Math.max(1, Math.min(3, Math.round(Number(unit.star) || 1)));
+        let top = unit.isCitadel
+          ? (CITADEL_BODY_TOP[unit.raceId] || CITADEL_BODY_TOP.human)[tier - 1]
+          : (MODEL_BODY_TOP[unit.sprite] === undefined ? -23 : MODEL_BODY_TOP[unit.sprite]);
+        if (tier === 3) {
+          const tall = ['human_gryphon', 'ne_ancient', 'orc_totem', 'human_tower'].includes(unit.sprite);
+          const crown = unit.isCitadel ? -60 : (tall ? -42 : (unit.sprite === 'orc_headhunter' ? -36 : -32));
+          top = Math.min(top, crown - (unit.isCitadel ? 6 : 5.5));
+        }
+        by = top * s * pop - bh - 2;
+        const transform = ctx.getTransform ? ctx.getTransform() : null;
+        if (transform && transform.d > 0) by = Math.max(by, 6 - transform.f / transform.d);
+      }
       const ratio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
       drawRoundRect(ctx, -bw / 2, by, bw, bh, 3);
       ctx.fillStyle = 'rgba(10, 15, 28, 0.78)';
@@ -2775,7 +2852,18 @@
       if (tile.unit) {
         const upCost = state.getUnitUpgradeCost(tile.unit);
         const showUp = (tile.unit.isCitadel || canShowUpgrade) && state.gold >= upCost;
-        drawUnit(ctx, tile.unit, tile, state.hexR, t, showUp, upCost);
+        drawUnit(ctx, tile.unit, tile, state.hexR, t, showUp, upCost, window.HEX_UNIT_MODELS ? 'model' : undefined);
+      }
+    }
+
+    // Draw badges and health bars after all models so neighboring units cannot hide them.
+    if (window.HEX_UNIT_MODELS) {
+      for (const tile of state.sortedTiles) {
+        if (tile.unit) {
+          const upCost = state.getUnitUpgradeCost(tile.unit);
+          const showUp = (tile.unit.isCitadel || canShowUpgrade) && state.gold >= upCost;
+          drawUnit(ctx, tile.unit, tile, state.hexR, t, showUp, upCost, 'overlay');
+        }
       }
     }
 
