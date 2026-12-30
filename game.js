@@ -16,23 +16,24 @@
         stage: 1,
         tierName: '试炼',
         tierClass: 'stage-1',
-        hpMult: 0.94,
-        dmgMult: 0.88,
-        citadelHpMult: 1.32,
-        startGold: 85,
-        passiveIncome: 12,
-        mineMult: 0.90,
+        hpMult: 0.90,
+        dmgMult: 0.84,
+        citadelHpMult: 1.28,
+        startGold: 75,
+        passiveIncome: 11,
+        mineMult: 0.85,
         targetMines: 2,
-        maxUnits: 13,
-        thinkInterval: 1.85,
+        maxUnits: 11,
+        thinkInterval: 1.95,
+        openingDelay: 4.5,
         extraRedFlip: 0,
         maxStar: 2,
         upgradeAfter: 7,
-        upgradeChance: 0.22,
+        upgradeChance: 0.20,
         wave1Count: 2,
         wave2Count: 0,
         costDiscount: 1.0,
-        killBounty: 14,
+        killBounty: 12,
         smartPool: false,
         starters: 3,
         startWithMine: false
@@ -43,25 +44,26 @@
         stage: 2,
         tierName: '激战',
         tierClass: 'stage-2',
-        hpMult: 1.00,
-        dmgMult: 0.92,
-        citadelHpMult: 1.42,
-        startGold: 95,
-        passiveIncome: 14,
-        mineMult: 0.95,
+        hpMult: 0.96,
+        dmgMult: 0.90,
+        citadelHpMult: 1.40,
+        startGold: 90,
+        passiveIncome: 13,
+        mineMult: 0.92,
         targetMines: 2,
         maxUnits: 12,
-        thinkInterval: 1.75,
+        thinkInterval: 1.80,
+        openingDelay: 4.5,
         extraRedFlip: 1,
         maxStar: 2,
         upgradeAfter: 6,
-        upgradeChance: 0.28,
-        wave1Count: 3,
+        upgradeChance: 0.26,
+        wave1Count: 2,
         wave2Count: 2,
-        costDiscount: 0.96,
-        killBounty: 18,
+        costDiscount: 0.97,
+        killBounty: 15,
         smartPool: true,
-        starters: 4,
+        starters: 3,
         startWithMine: false
       };
     }
@@ -70,23 +72,24 @@
         stage: 3,
         tierName: '强敌',
         tierClass: 'stage-3',
-        hpMult: 1.12,
-        dmgMult: 1.02,
-        citadelHpMult: 1.60,
-        startGold: 120,
-        passiveIncome: 17,
-        mineMult: 1.05,
+        hpMult: 1.03,
+        dmgMult: 0.95,
+        citadelHpMult: 1.54,
+        startGold: 100,
+        passiveIncome: 15,
+        mineMult: 0.98,
         targetMines: 2,
-        maxUnits: 14,
-        thinkInterval: 1.45,
+        maxUnits: 13,
+        thinkInterval: 1.62,
+        openingDelay: 4.2,
         extraRedFlip: 1,
         maxStar: 2,
-        upgradeAfter: 5,
-        upgradeChance: 0.36,
+        upgradeAfter: 6,
+        upgradeChance: 0.32,
         wave1Count: 3,
-        wave2Count: 3,
-        costDiscount: 0.92,
-        killBounty: 22,
+        wave2Count: 2,
+        costDiscount: 0.94,
+        killBounty: 18,
         smartPool: true,
         starters: 4,
         startWithMine: true
@@ -98,22 +101,23 @@
         tierName: '精英',
         tierClass: 'stage-4',
         hpMult: 1.24,
-        dmgMult: 1.12,
-        citadelHpMult: 1.80,
-        startGold: 145,
-        passiveIncome: 21,
-        mineMult: 1.18,
+        dmgMult: 1.14,
+        citadelHpMult: 1.76,
+        startGold: 130,
+        passiveIncome: 19,
+        mineMult: 1.12,
         targetMines: 3,
-        maxUnits: 16,
-        thinkInterval: 1.20,
+        maxUnits: 15,
+        thinkInterval: 1.28,
+        openingDelay: 3.5,
         extraRedFlip: 2,
         maxStar: 3,
         upgradeAfter: 5,
-        upgradeChance: 0.44,
+        upgradeChance: 0.42,
         wave1Count: 3,
-        wave2Count: 4,
-        costDiscount: 0.88,
-        killBounty: 26,
+        wave2Count: 3,
+        costDiscount: 0.89,
+        killBounty: 24,
         smartPool: true,
         starters: 5,
         startWithMine: true
@@ -124,23 +128,24 @@
       stage,
       tierName: '地狱',
       tierClass: 'stage-5',
-      hpMult: +(1.36 + extra * 0.10).toFixed(2),
-      dmgMult: +(1.22 + extra * 0.09).toFixed(2),
-      citadelHpMult: +(2.00 + extra * 0.20).toFixed(2),
-      startGold: 170 + extra * 30,
-      passiveIncome: 25 + extra * 4,
-      mineMult: +(1.28 + extra * 0.08).toFixed(2),
+      hpMult: +(1.30 + extra * 0.10).toFixed(2),
+      dmgMult: +(1.18 + extra * 0.09).toFixed(2),
+      citadelHpMult: +(1.95 + extra * 0.20).toFixed(2),
+      startGold: 155 + extra * 25,
+      passiveIncome: 23 + extra * 4,
+      mineMult: +(1.22 + extra * 0.08).toFixed(2),
       targetMines: 3,
-      maxUnits: Math.min(22, 18 + extra),
-      thinkInterval: Math.max(0.72, +(1.00 - extra * 0.06).toFixed(2)),
+      maxUnits: Math.min(20, 17 + extra),
+      thinkInterval: Math.max(0.75, +(1.05 - extra * 0.06).toFixed(2)),
+      openingDelay: 3.0,
       extraRedFlip: 2,
       maxStar: 3,
       upgradeAfter: 4,
-      upgradeChance: 0.50,
+      upgradeChance: 0.48,
       wave1Count: 4,
       wave2Count: 4,
-      costDiscount: 0.84,
-      killBounty: 30 + extra * 3,
+      costDiscount: 0.85,
+      killBounty: 28 + extra * 3,
       smartPool: true,
       starters: 5,
       startWithMine: true
@@ -193,6 +198,11 @@
     victory() {
       const notes = [523, 659, 784, 1046];
       notes.forEach((n, i) => setTimeout(() => this.tone(n, 0.22, 'triangle', 0.12), i * 110));
+    },
+    ultimate() {
+      this.tone(330, 0.14, 'sawtooth', 0.08, 660);
+      setTimeout(() => this.tone(523, 0.18, 'triangle', 0.09, 880), 90);
+      setTimeout(() => this.tone(784, 0.26, 'sine', 0.09, 1046), 190);
     },
     defeat() {
       const notes = [330, 294, 247, 196];
@@ -263,6 +273,21 @@
     projectiles: [],
     particles: [],
     floatingTexts: [],
+    blizzardZones: [],
+    starfallBeams: [],
+    plaguePools: [],
+    ultEnergy: 0,
+    ultReadyHold: 0,
+    ultCasts: 0,
+    bloodlustTimer: 0,
+    enemyOpeningDelay: 4.5,
+    enemySkeletonRaiseCd: 0,
+    shieldsGranted: 0,
+    frenzyHits: 0,
+    ancientMoves: 0,
+    dodgesCount: 0,
+    blightHeals: 0,
+    plagueTicks: 0,
     shake: 0,
     enemyDecisionTimer: 1.4,
     fireworkTimer: 0,
@@ -333,6 +358,11 @@
     streakNum: document.getElementById('streak-num'),
     goldValue: document.getElementById('gold-value'),
     goldRate: document.getElementById('gold-rate'),
+    btnUltimate: document.getElementById('btn-ultimate'),
+    ultFill: document.getElementById('ult-fill'),
+    ultIcon: document.getElementById('ult-icon'),
+    ultName: document.getElementById('ult-name'),
+    ultPct: document.getElementById('ult-pct'),
     btnSwitchRace: document.getElementById('btn-switch-race'),
     bottomRaceIcon: document.getElementById('bottom-race-icon'),
     bottomRaceName: document.getElementById('bottom-race-name'),
@@ -433,8 +463,14 @@
       aoe: def.aoe || 0,
       bounce: def.bounce || 0,
       slow: def.slow || 0,
+      plague: !!def.plague,
       vsBuilding: def.vsBuilding || 1,
       proj: def.proj || 'arrow',
+      shield: 0,
+      maxShield: 0,
+      shieldAuraTimer: 1.2 + Math.random() * 0.8,
+      isFrenzy: false,
+      blightHealVisTimer: 1.2,
       sprite: def.sprite || '',
       spawnAnim: 1,
       atkAnim: 0,
@@ -576,9 +612,24 @@
     state.projectiles = [];
     state.particles = [];
     state.floatingTexts = [];
+    state.blizzardZones = [];
+    state.starfallBeams = [];
+    state.plaguePools = [];
+    state.ultEnergy = 0;
+    state.ultReadyHold = 0;
+    state.ultCasts = 0;
+    state.bloodlustTimer = 0;
+    state.enemyOpeningDelay = state.stageCfg.openingDelay || 4.2;
+    state.enemySkeletonRaiseCd = 0;
+    state.shieldsGranted = 0;
+    state.frenzyHits = 0;
+    state.ancientMoves = 0;
+    state.dodgesCount = 0;
+    state.blightHeals = 0;
+    state.plagueTicks = 0;
     state.shake = 0;
     state.autoTimer = 0;
-    state.enemyDecisionTimer = Math.min(1.1, state.stageCfg.thinkInterval);
+    state.enemyDecisionTimer = state.stageCfg.thinkInterval;
     state.lastSynergyLv = 0;
 
     buildBoard();
@@ -598,13 +649,13 @@
     const pCitTile = tileAtColRow(1, 9);
     pCitTile.unit = createUnitFromDef(pRace.citadel, 'player', pRace.id, true);
 
-    // Enemy starting territory (top-right + forward outposts scaling with stage)
+    // Enemy starting territory (kept in enemy half so battles clash naturally in mid-board)
     const eCoords = [
       [4, 1], [3, 1], [5, 1], [3, 0], [4, 0], [4, 2], [5, 2], [3, 2],
-      [3, 3], [3, 4]
+      [3, 3], [4, 3]
     ];
-    if (cfg.stage >= 2) {
-      eCoords.push([2, 5], [3, 5]);
+    if (cfg.stage >= 3) {
+      eCoords.push([2, 3], [3, 4]);
     }
     for (const c of eCoords) {
       const t = tileAtColRow(c[0], c[1]);
@@ -627,12 +678,12 @@
     // Place initial enemy defenders/outposts
     const ePool = eRace.units.filter((u) => u.kind !== 'mine');
     const starters = [
-      { pos: [3, 2], idx: 2 }, // inner tower/ranged
-      { pos: [4, 2], idx: 3 }, // inner siege/tower
-      { pos: [3, 4], idx: 0 }, // melee outpost
-      { pos: [2, 5], idx: 1 }, // Stage 2+ forward ranged
-      { pos: [3, 3], idx: 2 }, // Stage 4+ mid support tower/ranged
-      { pos: [3, 5], idx: 0 }  // flank melee
+      { pos: [3, 2], idx: 2 }, // inner ranged/tower
+      { pos: [4, 2], idx: 3 }, // inner tower/siege
+      { pos: [3, 3], idx: 0 }, // mid melee defender
+      { pos: [4, 3], idx: 1 }, // Stage 3+ second ranged/melee
+      { pos: [2, 3], idx: 2 }, // Stage 4+ flank defender
+      { pos: [3, 4], idx: 0 }  // Stage 5+ vanguard
     ];
     const starterCount = Math.min(starters.length, cfg.starters);
     for (let i = 0; i < starterCount; i++) {
@@ -903,7 +954,9 @@
       dmg,
       aoe: isBounce ? 0 : unit.aoe,
       slow: unit.slow,
+      plague: !!unit.plague || unit.proj === 'plague',
       vsBuilding: unit.vsBuilding,
+      attackerUnit: unit,
       bounceLeft: isBounce ? 0 : unit.bounce,
       spin: ['glaive', 'big_glaive', 'hammer'].includes(unit.proj),
       arcHeight: unit.proj === 'lightning' ? 0 : isLob ? Math.min(72, distPx * 0.42) : Math.min(28, distPx * 0.18),
@@ -973,6 +1026,131 @@
     }
   }
 
+
+  function addUltEnergy(amount) {
+    if (state.phase !== 'playing' || amount <= 0) return;
+    state.ultEnergy = Math.min(100, state.ultEnergy + amount);
+  }
+
+  function grantHumanShield(targetTile, amount, healAmt) {
+    const u = targetTile.unit;
+    if (!u || u.hp <= 0) return;
+    const cap = Math.round(u.maxHp * 0.32);
+    u.maxShield = Math.max(u.maxShield || 0, cap);
+    u.shield = Math.min(cap, (u.shield || 0) + amount);
+    if (healAmt > 0 && u.hp < u.maxHp) {
+      u.hp = Math.min(u.maxHp, u.hp + healAmt);
+    }
+    state.shieldsGranted++;
+    spawnBurst(targetTile.x, targetTile.y - 8, '#fde047', 4, 28, false);
+  }
+
+  function countActiveSkeletons(team) {
+    let c = 0;
+    for (const t of state.tiles) {
+      if (t.unit && t.unit.team === team && t.unit.id === 'ud_skeleton') c++;
+    }
+    return c;
+  }
+
+  function castPlayerUltimate() {
+    if (state.phase !== 'playing' || state.ultEnergy < 100) return false;
+    const race = RACES[state.playerRaceId];
+    const ult = race.ultimate;
+    state.ultEnergy = 0;
+    state.ultReadyHold = 0;
+    state.ultCasts++;
+    state.shake = 0.85;
+    SFX.ultimate();
+    showToast(ult.icon + ' 释放大招：' + ult.name + '！', false);
+
+    if (ult.id === 'blizzard') {
+      // Find densest enemy unit cluster
+      const enemies = state.tiles.filter((t) => t.unit && t.unit.team === 'enemy');
+      let bestTile = enemies[0] || tileAtColRow(3, 3);
+      let bestScore = -1;
+      for (const et of enemies) {
+        let sc = et.unit.isCitadel ? 1.5 : 2;
+        for (const other of enemies) {
+          if (other !== et && hexDist(et, other) <= 2) sc += 1.5;
+        }
+        if (sc > bestScore) { bestScore = sc; bestTile = et; }
+      }
+      if (bestTile) {
+        state.blizzardZones.push({
+          x: bestTile.x,
+          y: bestTile.y,
+          r: state.hexR * 2.85,
+          timer: 3.5,
+          maxTimer: 3.5,
+          tickTimer: 0.05,
+          team: 'player',
+          dmg: 72
+        });
+        spawnBurst(bestTile.x, bestTile.y, '#bae6fd', 18, 80, true);
+      }
+    } else if (ult.id === 'bloodlust') {
+      state.bloodlustTimer = 6.0;
+      for (const t of state.tiles) {
+        if (t.unit && t.unit.team === 'player' && !t.unit.isCitadel && t.unit.kind !== 'mine') {
+          t.unit.isFrenzy = true;
+          const heal = Math.round(t.unit.maxHp * 0.15);
+          t.unit.hp = Math.min(t.unit.maxHp, t.unit.hp + heal);
+          spawnBurst(t.x, t.y - 8, '#ef4444', 10, 62, true);
+          addFloatingText(t.x, t.y - 24, '嗜血狂暴!', '#fca5a5', 12);
+        }
+      }
+    } else if (ult.id === 'starfall') {
+      const pCit = tileAtColRow(1, 9);
+      const enemies = state.tiles
+        .filter((t) => t.unit && t.unit.team === 'enemy')
+        .sort((a, b) => {
+          if (a.unit.isCitadel !== b.unit.isCitadel) return a.unit.isCitadel ? 1 : -1;
+          return hexDist(a, pCit) - hexDist(b, pCit);
+        })
+        .slice(0, 7);
+      for (const et of enemies) {
+        state.starfallBeams.push({ x: et.x, y: et.y - 6, timer: 0.85, maxTimer: 0.85 });
+        spawnBurst(et.x, et.y - 8, '#e879f9', 12, 74, true);
+        const dmg = et.unit.isCitadel ? 115 : 170;
+        applyDamage(et, dmg, 'player', 'nightelf', { vsBuilding: 1, isUlt: true });
+      }
+    } else if (ult.id === 'army_of_dead') {
+      const eCit = tileAtColRow(4, 1);
+      // Burst heal all friendly Undead
+      for (const t of state.tiles) {
+        if (t.unit && t.unit.team === 'player') {
+          const heal = Math.round(t.unit.maxHp * 0.30);
+          t.unit.hp = Math.min(t.unit.maxHp, t.unit.hp + heal);
+          spawnBurst(t.x, t.y - 6, '#4ade80', 7, 45, false);
+          if (!t.unit.isCitadel) addFloatingText(t.x, t.y - 20, '+' + heal, '#86efac', 11);
+        }
+      }
+      // Summon up to 5 Skeleton Warriors on frontline empty player hexes (or adjacent neutral hexes)
+      let cands = state.tiles
+        .filter((t) => t.owner === 'player' && !t.unit)
+        .sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
+      if (cands.length < 5) {
+        const extra = state.tiles
+          .filter((t) => t.owner === 'neutral' && !t.unit && hasAdjacentOwnedHex(t, 'player'))
+          .sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
+        cands = cands.concat(extra);
+      }
+      let spawned = 0;
+      for (const spot of cands) {
+        if (spawned >= 5 || countActiveSkeletons('player') >= 8) break;
+        if (spot.owner !== 'player') flipTileTo(spot, 'player');
+        spot.unit = createUnitFromDef(SKELETON_UNIT, 'player', 'undead', false);
+        spawnBurst(spot.x, spot.y - 6, '#a855f7', 10, 56, true);
+        addFloatingText(spot.x, spot.y - 22, '亡者苏醒!', '#d8b4fe', 11);
+        spawned++;
+      }
+    }
+
+    updateHud();
+    return true;
+  }
+
   function applyDamage(targetTile, rawDmg, attackerTeam, attackerRaceId, projMeta) {
     const target = targetTile.unit;
     if (!target || target.team === attackerTeam) return;
@@ -981,7 +1159,8 @@
     const defSyn = getSynergyState(target.team);
     if (defSyn.race.id === 'nightelf' && defSyn.tier && defSyn.tier.dodge && !target.isCitadel) {
       if (Math.random() < defSyn.tier.dodge) {
-        addFloatingText(targetTile.x, targetTile.y - 20, '闪避', '#d8b4fe', 11);
+        state.dodgesCount++;
+        addFloatingText(targetTile.x, targetTile.y - 20, '闪避!', '#e9d5ff', 12);
         return;
       }
     }
@@ -997,12 +1176,37 @@
     }
 
     const finalDmg = Math.max(1, Math.round(dmg));
-    target.hp -= finalDmg;
+    let remainingDmg = finalDmg;
+
+    // Human Holy Shield absorbs damage first!
+    if (target.shield > 0) {
+      const absorbed = Math.min(target.shield, remainingDmg);
+      target.shield -= absorbed;
+      remainingDmg -= absorbed;
+      if (absorbed > 0) {
+        spawnBurst(targetTile.x, targetTile.y - 8, '#fde047', 4, 34, false);
+      }
+    }
+
+    target.hp -= remainingDmg;
     target.hitFlash = 1;
-    if (projMeta && projMeta.slow) target.slowTimer = 2.0;
+    if (projMeta && projMeta.slow) {
+      target.slowTimer = Math.max(target.slowTimer, projMeta.slowDuration || 2.0);
+    }
+
+    // Orc Bloodlust Frenzy lifesteal
+    if (projMeta && projMeta.attackerUnit && projMeta.attackerUnit.raceId === 'orc' && projMeta.attackerUnit.isFrenzy && projMeta.attackerUnit.hp > 0) {
+      const lsRatio = (attackerTeam === 'player' && state.bloodlustTimer > 0) ? 0.30 : 0.25;
+      const heal = Math.max(2, Math.round(finalDmg * lsRatio));
+      projMeta.attackerUnit.hp = Math.min(projMeta.attackerUnit.maxHp, projMeta.attackerUnit.hp + heal);
+      state.frenzyHits++;
+    }
 
     if (attackerTeam === 'player') {
       state.totalDamage += finalDmg;
+      if (!projMeta || !projMeta.isUlt) addUltEnergy(Math.min(1.8, finalDmg * 0.015));
+    } else if (target.team === 'player') {
+      addUltEnergy(Math.min(1.4, finalDmg * 0.010));
     }
 
     const isCrit = finalDmg >= 90;
@@ -1035,6 +1239,12 @@
   function tryUndeadSummon(nearTile, team) {
     const syn = getSynergyState(team);
     if (syn.race.id !== 'undead' || !syn.tier) return;
+    if (team === 'enemy') {
+      if (state.enemySkeletonRaiseCd > 0) return;
+      if (countActiveSkeletons('enemy') >= 3) return;
+    } else {
+      if (countActiveSkeletons('player') >= 6) return;
+    }
     if (Math.random() > syn.tier.summonChance) return;
 
     const cands = getNeighbors(nearTile).filter((nb) => nb.owner === team && !nb.unit);
@@ -1042,6 +1252,7 @@
       const spot = cands[Math.floor(Math.random() * cands.length)];
       if (team === 'enemy') {
         spot.unit = createScaledEnemyUnit(SKELETON_UNIT, 'undead', state.stageCfg, 1);
+        state.enemySkeletonRaiseCd = 1.6;
       } else {
         spot.unit = createUnitFromDef(SKELETON_UNIT, 'player', 'undead', false);
       }
@@ -1066,6 +1277,7 @@
 
     if (dead.team === 'enemy') {
       state.kills++;
+      addUltEnergy(2.5);
       const bounty = dead.kind === 'tower' ? 42
         : dead.kind === 'siege' ? 38
         : (dead.kind === 'mine' || dead.id === 'ud_skeleton') ? 16 : 26;
@@ -1117,6 +1329,12 @@
 
     // Enemy passive income
     state.enemyGold += cfg.passiveIncome * dt;
+
+    // Clean opening pacing window before enemy AI's first extra deploy
+    if (state.enemyOpeningDelay > 0) {
+      state.enemyOpeningDelay = Math.max(0, state.enemyOpeningDelay - dt);
+      return;
+    }
 
     state.enemyDecisionTimer -= dt;
     if (state.enemyDecisionTimer > 0) return;
@@ -1328,6 +1546,7 @@
     unit.facingAngle = Math.atan2(dest.y - tile.y, dest.x - tile.x);
     unit.moveTimer = unit.moveCd * (0.92 + Math.random() * 0.16);
     state.movesCount++;
+    if (unit.id === 'ne_ancient') state.ancientMoves++;
 
     // Foot Capture (踩地占格): stepping onto neutral or opponent hex paints it immediately!
     if (dest.owner !== unit.team) {
@@ -1398,8 +1617,77 @@
 
     if (state.phase !== 'playing') return;
 
-    // Player base passive income
+    // Player base passive income + Ultimate passive energy trickle
     state.gold += 15 * dt;
+    addUltEnergy(3.0 * dt);
+
+    if (state.bloodlustTimer > 0) {
+      state.bloodlustTimer = Math.max(0, state.bloodlustTimer - dt);
+    }
+    if (state.enemySkeletonRaiseCd > 0) {
+      state.enemySkeletonRaiseCd = Math.max(0, state.enemySkeletonRaiseCd - dt);
+    }
+
+    // Auto-cast Ultimate in Auto mode after holding 100% for >1.8s
+    if (state.autoBuy && state.ultEnergy >= 100) {
+      state.ultReadyHold += dt;
+      if (state.ultReadyHold >= 1.85) {
+        castPlayerUltimate();
+      }
+    } else {
+      state.ultReadyHold = 0;
+    }
+
+    // Update Blizzard ultimate zones
+    for (let i = state.blizzardZones.length - 1; i >= 0; i--) {
+      const z = state.blizzardZones[i];
+      z.timer -= dt;
+      z.tickTimer -= dt;
+      if (z.tickTimer <= 0) {
+        z.tickTimer = 0.45;
+        for (const t of state.tiles) {
+          if (t.unit && t.unit.team !== z.team) {
+            const dx = t.x - z.x;
+            const dy = (t.y - z.y) / ISO_Y;
+            if (Math.hypot(dx, dy) <= z.r) {
+              applyDamage(t, z.dmg, z.team, 'human', { slow: 0.5, slowDuration: 2.5, vsBuilding: 1, isUlt: true });
+              spawnBurst(t.x, t.y - 8, '#bae6fd', 4, 38, false);
+            }
+          }
+        }
+      }
+      if (z.timer <= 0) state.blizzardZones.splice(i, 1);
+    }
+
+    // Update Starfall sky beams
+    for (let i = state.starfallBeams.length - 1; i >= 0; i--) {
+      state.starfallBeams[i].timer -= dt;
+      if (state.starfallBeams[i].timer <= 0) state.starfallBeams.splice(i, 1);
+    }
+
+    // Update Undead Meat Wagon Plague Clouds
+    for (let i = state.plaguePools.length - 1; i >= 0; i--) {
+      const pool = state.plaguePools[i];
+      pool.timer -= dt;
+      pool.tickTimer -= dt;
+      if (pool.tickTimer <= 0) {
+        pool.tickTimer = 0.6;
+        const centerTile = state.tileMap.get(pool.tileKey);
+        if (centerTile) {
+          if (centerTile.unit && centerTile.unit.team !== pool.team) {
+            applyDamage(centerTile, pool.dmg, pool.team, 'undead', { vsBuilding: 1 });
+            state.plagueTicks++;
+          }
+          for (const nb of getNeighbors(centerTile)) {
+            if (nb.unit && nb.unit.team !== pool.team) {
+              applyDamage(nb, Math.round(pool.dmg * 0.45), pool.team, 'undead', { vsBuilding: 1 });
+              state.plagueTicks++;
+            }
+          }
+        }
+      }
+      if (pool.timer <= 0) state.plaguePools.splice(i, 1);
+    }
 
     state.tickId++;
     const pSyn = getSynergyState('player');
@@ -1437,10 +1725,48 @@
         continue;
       }
 
+      // Undead Blight Territory: Undead units standing on Undead-owned hexes regenerate HP
+      const tileOwnerRace = tile.owner === 'player' ? state.playerRaceId : (tile.owner === 'enemy' ? state.enemyRaceId : null);
+      if (u.raceId === 'undead' && tileOwnerRace === 'undead' && u.hp < u.maxHp) {
+        const regen = Math.max(4, u.maxHp * 0.032) * dt;
+        u.hp = Math.min(u.maxHp, u.hp + regen);
+        state.blightHeals += regen;
+        u.blightHealVisTimer -= dt;
+        if (u.blightHealVisTimer <= 0) {
+          u.blightHealVisTimer = 1.6;
+          spawnBurst(tile.x, tile.y - 6, '#a855f7', 3, 22, false);
+        }
+      }
+
+      // Human Holy Shield Aura: Human towers & Citadel grant golden shields + gentle heal to self & adjacent allies
+      if (u.raceId === 'human' && (u.kind === 'tower' || u.isCitadel)) {
+        u.shieldAuraTimer -= dt;
+        if (u.shieldAuraTimer <= 0) {
+          u.shieldAuraTimer = 3.0;
+          grantHumanShield(tile, Math.round(u.maxHp * 0.20), Math.round(u.maxHp * 0.04));
+          for (const nb of getNeighbors(tile)) {
+            if (nb.unit && nb.unit.team === u.team && nb.unit.kind !== 'mine') {
+              grantHumanShield(nb, Math.round(nb.unit.maxHp * 0.24), Math.round(nb.unit.maxHp * 0.05));
+            }
+          }
+        }
+      }
+
+      // Orc Bloodlust Frenzy: below 55% HP or during Bloodlust Ultimate
+      if (u.raceId === 'orc' && !u.isCitadel && u.kind !== 'mine') {
+        const ultActive = (u.team === 'player' && state.bloodlustTimer > 0);
+        u.isFrenzy = ultActive || (u.hp / u.maxHp < 0.55);
+      } else {
+        u.isFrenzy = false;
+      }
+
       // Combat unit attack cooldown (racial synergies apply to both sides!)
       const syn = u.team === 'player' ? pSyn : eSyn;
-      let spdMult = u.slowTimer > 0 ? 0.68 : 1.0;
+      let spdMult = u.slowTimer > 0 ? 0.50 : 1.0;
       if (syn.race.id === 'orc' && syn.tier) spdMult *= syn.tier.atkSpeed;
+      if (u.isFrenzy) {
+        spdMult *= (u.team === 'player' && state.bloodlustTimer > 0) ? 1.80 : 1.70;
+      }
 
       let effRange = u.range;
       if (syn.race.id === 'human' && syn.tier && (u.kind === 'ranged' || u.kind === 'tower' || u.kind === 'siege')) {
@@ -1469,7 +1795,9 @@
         if (u.cdTimer > 0.12) u.cdTimer = Math.max(0.12, u.cdTimer - dt * spdMult);
         // Mobile soldiers march forward hex-by-hex when no enemy is in range!
         if (u.canMove && u.moveProgress >= 1) {
-          u.moveTimer -= dt * (u.slowTimer > 0 ? 0.65 : 1.0);
+          let moveMult = u.slowTimer > 0 ? 0.55 : 1.0;
+          if (u.team === 'player' && u.raceId === 'orc' && state.bloodlustTimer > 0) moveMult *= 1.40;
+          u.moveTimer -= dt * moveMult;
           if (u.moveTimer <= 0) {
             const moved = tryAdvanceSoldier(tile, u);
             if (!moved) {
@@ -1502,13 +1830,36 @@
             }
           }
         }
-        // Bounce (Night Elf synergy + unit bounce)
+        // Undead Meat Wagon leaves lingering 3.5s green Plague Cloud on impacted hex
+        if (p.plague && !p.isBounced) {
+          const existing = state.plaguePools.find((pl) => pl.tileKey === tt.key && pl.team === p.team);
+          if (existing) {
+            existing.timer = 3.5;
+            existing.dmg = Math.max(existing.dmg, Math.round(p.dmg * 0.26));
+          } else {
+            state.plaguePools.push({
+              tileKey: tt.key,
+              x: tt.x,
+              y: tt.y,
+              timer: 3.5,
+              maxTimer: 3.5,
+              tickTimer: 0.45,
+              team: p.team,
+              dmg: Math.max(14, Math.round(p.dmg * 0.26))
+            });
+          }
+          spawnBurst(tt.x, tt.y - 6, '#22c55e', 8, 44, false);
+        }
+
+        // Bounce (Night Elf synergy + unit multi-bounce across clustered enemies within 2 hexes)
         const syn = getSynergyState(p.team);
         const extraB = (syn.race.id === 'nightelf' && syn.tier) ? syn.tier.extraBounce : 0;
         const bounceRatio = (syn.race.id === 'nightelf' && syn.tier) ? syn.tier.bounceRatio : 0.55;
         const totalBounce = (p.bounceLeft || 0) + (p.isBounced ? 0 : extraB);
         if (totalBounce > 0) {
-          const bounceTargets = getNeighbors(tt).filter((nb) => nb.unit && nb.unit.team !== p.team);
+          const bounceTargets = state.tiles
+            .filter((cand) => cand !== tt && cand.unit && cand.unit.team !== p.team && hexDist(tt, cand) <= 2)
+            .sort((a, b) => hexDist(tt, a) - hexDist(tt, b));
           for (let b = 0; b < Math.min(totalBounce, bounceTargets.length); b++) {
             const bt = bounceTargets[b];
             state.projectiles.push({
@@ -1613,6 +1964,20 @@
     dom.goldValue.textContent = Math.floor(state.gold).toLocaleString();
     dom.goldRate.textContent = '+' + Math.round(income) + '/s';
 
+    if (dom.btnUltimate && pRace.ultimate) {
+      const pct = Math.min(100, Math.floor(state.ultEnergy));
+      const ready = pct >= 100 && state.phase === 'playing';
+      dom.ultIcon.textContent = pRace.ultimate.icon;
+      dom.ultName.textContent = pRace.ultimate.name;
+      dom.ultPct.textContent = ready ? '点击释放!' : pct + '%';
+      dom.ultFill.style.width = pct + '%';
+      dom.ultFill.style.background = ready
+        ? 'linear-gradient(90deg, ' + pRace.ultimate.color + ' 0%, #fde047 100%)'
+        : 'linear-gradient(90deg, ' + pRace.ultimate.color + '66 0%, ' + pRace.ultimate.color + 'aa 100%)';
+      dom.btnUltimate.disabled = !ready;
+      dom.btnUltimate.classList.toggle('ready', ready);
+    }
+
     const syn = getSynergyState('player');
     if (syn.lv > 0) {
       dom.synergyText.textContent = pRace.name + '·' + pRace.synergyName + ' Lv.' + syn.lv + ' · ' + syn.tier.label;
@@ -1658,7 +2023,7 @@
           '<span class="race-opt-name">' + r.name + '</span>' +
         '</div>' +
         '<div class="race-opt-tag">' + r.faction + '</div>' +
-        '<div class="race-opt-desc">' + r.synergyName + '：' + r.synergyShort + '</div>';
+        '<div class="race-opt-desc">' + r.synergyShort + ' · 大招：' + r.ultimate.icon + r.ultimate.name + '</div>';
       btn.addEventListener('click', () => {
         SFX.unlock();
         state.playerRaceId = id;
@@ -1674,8 +2039,12 @@
     const r = RACES[state.playerRaceId];
     dom.infoTitle.textContent = r.icon + ' ' + r.name + ' · 兵种与羁绊';
     dom.infoSynergyBox.innerHTML =
-      '<strong>【' + r.synergyName + '】</strong><br>' + r.synergyDesc +
-      '<br><span style="color:#93c5fd">需上阵 2 / 5 / 9 个战斗单位逐级强化</span>';
+      '<strong>【' + r.synergyName + '】</strong> ' + r.synergyDesc +
+      '<br><span style="color:#93c5fd">需上阵 2 / 5 / 9 个战斗单位逐级强化</span>' +
+      '<div class="info-trait-box">' +
+        '<div><strong style="color:#fde047">★ 种族特性 · ' + r.traitName + '：</strong>' + r.traitDesc + '</div>' +
+        '<div style="margin-top:4px"><strong style="color:' + r.ultimate.color + '">' + r.ultimate.icon + ' 种族大招 · ' + r.ultimate.name + '：</strong>' + r.ultimate.desc + '</div>' +
+      '</div>';
     dom.infoUnitList.innerHTML = r.units.map((u) =>
       '<div class="info-unit-item"><strong>' + u.name + '</strong><span class="u-role">' + u.role + '</span></div>'
     ).join('');
@@ -1795,6 +2164,12 @@
     dom.raceModal.classList.remove('hidden');
   }
 
+  if (dom.btnUltimate) {
+    dom.btnUltimate.addEventListener('click', () => {
+      SFX.unlock();
+      castPlayerUltimate();
+    });
+  }
   dom.btnSwitchRace.addEventListener('click', openRacePicker);
   dom.btnPauseRace.addEventListener('click', openRacePicker);
   dom.btnResultRace.addEventListener('click', openRacePicker);
@@ -1837,6 +2212,7 @@
     getStageConfig,
     getSynergyState,
     initMatch,
+    castUltimate: castPlayerUltimate,
     step: (sec) => {
       const steps = Math.ceil(sec / 0.04);
       for (let i = 0; i < steps; i++) stepGame(0.04);

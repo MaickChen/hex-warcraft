@@ -755,3 +755,147 @@ html, body {
   82% { opacity: 1; transform: translateY(0); }
   100% { opacity: 0; transform: translateY(-10px); }
 }
+
+/* Compact 4-item Bottom Bar + Racial Ultimate Button (390px crisp fit) */
+#bottom-hud {
+  padding: 7px 8px calc(9px + env(safe-area-inset-bottom, 0px));
+  gap: 6px;
+}
+
+.gold-panel {
+  flex: 0 0 auto;
+  min-width: 82px;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 12px;
+}
+
+.gold-coin-icon {
+  font-size: 19px;
+}
+
+.gold-value {
+  font-size: 16px;
+}
+
+.gold-rate {
+  font-size: 10px;
+}
+
+.ult-btn {
+  position: relative;
+  flex: 1;
+  min-width: 108px;
+  height: 46px;
+  border-radius: 13px;
+  border: 2px solid rgba(148, 163, 184, 0.55);
+  background: linear-gradient(180deg, #1e2d48 0%, #111b2e 100%);
+  color: #cbd5e1;
+  overflow: hidden;
+  cursor: not-allowed;
+  box-shadow: 0 3px 0 #0a101d;
+  transition: transform 0.1s, border-color 0.2s, box-shadow 0.2s;
+  padding: 0 8px;
+}
+
+.ult-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.42) 0%, rgba(125, 211, 252, 0.65) 100%);
+  transition: width 0.16s linear;
+  pointer-events: none;
+}
+
+.ult-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+}
+
+.ult-icon {
+  font-size: 19px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+
+.ult-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.12;
+  min-width: 0;
+}
+
+.ult-name {
+  font-size: 12px;
+  font-weight: 900;
+  color: #f8fafc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+}
+
+.ult-pct {
+  font-size: 10px;
+  font-weight: 800;
+  color: #93c5fd;
+  white-space: nowrap;
+}
+
+.ult-btn.ready {
+  cursor: pointer;
+  border-color: #ffe36e;
+  box-shadow: 0 3px 0 #7a4200, 0 0 14px rgba(255, 227, 110, 0.72);
+  animation: ultPulse 1.15s ease-in-out infinite;
+}
+
+.ult-btn.ready .ult-pct {
+  color: #fff3b0;
+}
+
+.ult-btn.ready:active {
+  transform: translateY(2px) scale(0.97);
+}
+
+@keyframes ultPulse {
+  0%, 100% {
+    box-shadow: 0 3px 0 #7a4200, 0 0 10px rgba(255, 227, 110, 0.6);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 3px 0 #7a4200, 0 0 22px rgba(255, 227, 110, 0.98);
+    filter: brightness(1.14);
+  }
+}
+
+.race-chip-btn {
+  flex: 0 0 auto;
+  min-width: 52px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  font-size: 10px;
+}
+
+.race-chip-btn span:first-child {
+  font-size: 16px;
+}
+
+.auto-btn {
+  flex: 0 0 auto;
+  min-width: 58px;
+  padding: 5px 8px;
+  border-radius: 12px;
+}
+
+.info-trait-box {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 213, 107, 0.35);
+  font-size: 11px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}

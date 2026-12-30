@@ -118,7 +118,7 @@
     ctx.restore();
   }
 
-  function drawHexTile(ctx, tile, r, time, isAffordable, blindCost) {
+  function drawHexTile(ctx, tile, r, time, isAffordable, blindCost, ownerRaceId) {
     const flipLift = tile.flipAnim > 0 ? Math.sin(tile.flipAnim * Math.PI) * 11 : 0;
     const scale = tile.flipAnim > 0 ? 1 + Math.sin(tile.flipAnim * Math.PI) * 0.12 : 1;
     const cx = tile.x;
@@ -135,18 +135,35 @@
     ctx.restore();
 
     let topA, topB, sideDark, sideMid, rimCol;
+    const isBlight = (tile.owner === 'player' || tile.owner === 'enemy') && ownerRaceId === 'undead';
     if (tile.owner === 'player') {
-      topA = '#58bcff';
-      topB = '#2379eb';
-      sideMid = '#1b5bb8';
-      sideDark = '#123e85';
-      rimCol = '#bce4ff';
+      if (isBlight) {
+        topA = '#7c4dff';
+        topB = '#45207d';
+        sideMid = '#321561';
+        sideDark = '#1f0c40';
+        rimCol = '#c4b5fd';
+      } else {
+        topA = '#58bcff';
+        topB = '#2379eb';
+        sideMid = '#1b5bb8';
+        sideDark = '#123e85';
+        rimCol = '#bce4ff';
+      }
     } else if (tile.owner === 'enemy') {
-      topA = '#eb675c';
-      topB = '#bd3532';
-      sideMid = '#8c2222';
-      sideDark = '#611618';
-      rimCol = '#ffb3ab';
+      if (isBlight) {
+        topA = '#93336b';
+        topB = '#51143d';
+        sideMid = '#3c0d2d';
+        sideDark = '#26071c';
+        rimCol = '#f0abfc';
+      } else {
+        topA = '#eb675c';
+        topB = '#bd3532';
+        sideMid = '#8c2222';
+        sideDark = '#611618';
+        rimCol = '#ffb3ab';
+      }
     } else {
       topA = '#86e362';
       topB = '#50b53e';
@@ -206,6 +223,27 @@
       ctx.moveTo(gx, gy + 3); ctx.lineTo(gx + 1, gy - 4);
       ctx.moveTo(gx, gy + 3); ctx.lineTo(gx + 4, gy - 2);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    if (isBlight) {
+      ctx.save();
+      const pulse = 0.28 + 0.18 * Math.sin(time * 2.8 + tile.q * 1.1 + tile.r * 0.7);
+      // Dark purple-green rune ring on Blight
+      ctx.strokeStyle = tile.owner === 'player'
+        ? 'rgba(167, 139, 250, ' + (pulse + 0.18).toFixed(2) + ')'
+        : 'rgba(232, 121, 249, ' + (pulse + 0.15).toFixed(2) + ')';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rr * 0.44, rr * 0.44 * ISO_Y, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Eerie Blight mist wisps
+      const mx = cx + Math.sin(time * 1.6 + tile.deco * 8) * rr * 0.22;
+      const my = cy - 2 - ((time * 8 + tile.deco * 20) % 10) * 0.55;
+      ctx.fillStyle = 'rgba(74, 222, 128, ' + (pulse * 0.75).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -886,10 +924,47 @@
 
     ctx.save();
     ctx.scale(s, s);
+    // Orc Bloodlust Frenzy glowing red aura behind sprite
+    if (unit.isFrenzy) {
+      ctx.save();
+      const fp = 0.55 + 0.35 * Math.sin(time * 11 + unit.animOffset);
+      ctx.beginPath();
+      ctx.ellipse(0, 6 * s, 17 * s, 11 * s, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(239, 68, 68, ' + (fp * 0.35).toFixed(2) + ')';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 92, 51, ' + fp.toFixed(2) + ')';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Rising red frenzy embers
+      for (let e = 0; e < 2; e++) {
+        const ey = 6 * s - ((time * 26 + e * 11 + unit.animOffset * 5) % (22 * s));
+        const ex = Math.sin(time * 6 + e * 3 + unit.animOffset) * 10 * s;
+        ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     if (unit.isCitadel) {
       drawCitadelSprite(ctx, unit.raceId, unit.team, time);
     } else {
       drawRaceUnitSprite(ctx, unit.sprite, unit.team, time + unit.animOffset, unit.atkAnim);
+    }
+
+    // Human Holy Shield golden halo ring over sprite
+    if (unit.shield > 0) {
+      ctx.save();
+      const sp = 0.62 + 0.28 * Math.sin(time * 5.5 + unit.animOffset);
+      ctx.beginPath();
+      ctx.ellipse(0, -3 * s, (unit.isCitadel ? 23 : 15.5) * s, (unit.isCitadel ? 21 : 14.5) * s, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(250, 204, 21, ' + sp.toFixed(2) + ')';
+      ctx.lineWidth = unit.isCitadel ? 2.6 : 2.0;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(254, 240, 138, ' + (sp * 0.16).toFixed(2) + ')';
+      ctx.fill();
+      ctx.restore();
     }
 
     if (unit.hitFlash > 0) {
@@ -942,7 +1017,7 @@
       ctx.restore();
     }
 
-    if (unit.isCitadel || unit.hp < unit.maxHp) {
+    if (unit.isCitadel || unit.hp < unit.maxHp || unit.shield > 0) {
       const bw = unit.isCitadel ? 38 : 26;
       const bh = unit.isCitadel ? 6 : 4.5;
       const by = unit.isCitadel ? -32 * s : -23 * s;
@@ -953,6 +1028,12 @@
       if (ratio > 0) {
         drawRoundRect(ctx, -bw / 2 + 1, by + 1, (bw - 2) * ratio, bh - 2, 2);
         ctx.fillStyle = unit.team === 'player' ? '#4ef28a' : '#ff5757';
+        ctx.fill();
+      }
+      if (unit.shield > 0) {
+        const sRatio = Math.max(0.08, Math.min(1, unit.shield / Math.max(1, unit.maxShield || unit.maxHp * 0.25)));
+        drawRoundRect(ctx, -bw / 2, by - 3.6, bw * sRatio, 2.8, 1.5);
+        ctx.fillStyle = '#fde047';
         ctx.fill();
       }
     }
@@ -1135,6 +1216,140 @@
     }
   }
 
+
+  function drawPlaguePools(ctx, pools, hexR, time) {
+    if (!pools || pools.length === 0) return;
+    for (const pool of pools) {
+      const al = Math.min(1, pool.timer / 0.6);
+      const rr = hexR * 0.82;
+      ctx.save();
+      ctx.globalAlpha = al * 0.88;
+      // Glowing toxic green ground pool
+      const grad = ctx.createRadialGradient(pool.x, pool.y, 2, pool.x, pool.y, rr);
+      grad.addColorStop(0, 'rgba(74, 222, 128, 0.68)');
+      grad.addColorStop(0.65, 'rgba(22, 163, 74, 0.48)');
+      grad.addColorStop(1, 'rgba(21, 128, 61, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(pool.x, pool.y, rr, rr * ISO_Y, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dashed poison ring
+      ctx.strokeStyle = 'rgba(134, 239, 172, 0.72)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.ellipse(pool.x, pool.y, rr * 0.78, rr * 0.78 * ISO_Y, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Animated rising poison bubbles
+      for (let b = 0; b < 4; b++) {
+        const phase = (time * 1.9 + b * 0.73 + pool.x * 0.05) % 1;
+        const bx = pool.x + Math.cos(b * 2.1 + pool.y) * rr * 0.42;
+        const by = pool.y + Math.sin(b * 1.7) * rr * 0.24 - phase * 11;
+        const br = 2 + (1 - phase) * 2.4;
+        ctx.fillStyle = 'rgba(187, 247, 208, ' + ((1 - phase) * 0.85).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawBlizzardZones(ctx, zones, time) {
+    if (!zones || zones.length === 0) return;
+    for (const z of zones) {
+      const al = Math.min(1, z.timer / 0.5);
+      ctx.save();
+      ctx.globalAlpha = al;
+      // Frosted ground circle
+      const grad = ctx.createRadialGradient(z.x, z.y, 4, z.x, z.y, z.r);
+      grad.addColorStop(0, 'rgba(186, 230, 253, 0.46)');
+      grad.addColorStop(0.7, 'rgba(56, 189, 248, 0.28)');
+      grad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(z.x, z.y, z.r, z.r * ISO_Y, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(z.x, z.y, z.r * 0.92, z.r * 0.92 * ISO_Y, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Falling diagonal ice shards
+      for (let i = 0; i < 16; i++) {
+        const prog = (time * 2.4 + i * 0.19) % 1;
+        const ang = i * 1.97;
+        const dist = ((i * 37) % 100) / 100 * z.r * 0.85;
+        const gx = z.x + Math.cos(ang) * dist;
+        const gy = z.y + Math.sin(ang) * dist * ISO_Y;
+        const sy = gy - (1 - prog) * 140;
+        const sx = gx + (1 - prog) * 32;
+        ctx.strokeStyle = prog > 0.82 ? '#ffffff' : '#bae6fd';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx - 6, sy + 18);
+        ctx.stroke();
+        if (prog > 0.85) {
+          ctx.beginPath();
+          ctx.arc(gx, gy, (prog - 0.85) * 45, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(224, 242, 254, 0.7)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawStarfallBeams(ctx, beams) {
+    if (!beams || beams.length === 0) return;
+    for (const b of beams) {
+      const ratio = Math.max(0, b.timer / b.maxTimer);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, ratio * 1.35);
+      // Tall vertical silver-violet starbeam from top of sky
+      const bw = 10 + (1 - ratio) * 14;
+      const grad = ctx.createLinearGradient(b.x - bw, b.y, b.x + bw, b.y);
+      grad.addColorStop(0, 'rgba(192, 132, 252, 0)');
+      grad.addColorStop(0.35, 'rgba(216, 180, 254, 0.78)');
+      grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.98)');
+      grad.addColorStop(0.65, 'rgba(216, 180, 254, 0.78)');
+      grad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(b.x - bw, 0, bw * 2, b.y + 8);
+
+      // Impact star ring
+      const ringR = 12 + (1 - ratio) * 28;
+      ctx.strokeStyle = '#f5d0fe';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y, ringR, ringR * ISO_Y, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 4-point star flare
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      const fl = 14 * ratio + 4;
+      ctx.moveTo(b.x, b.y - fl);
+      ctx.lineTo(b.x + 3.5, b.y - 3.5);
+      ctx.lineTo(b.x + fl, b.y);
+      ctx.lineTo(b.x + 3.5, b.y + 3.5);
+      ctx.lineTo(b.x, b.y + fl);
+      ctx.lineTo(b.x - 3.5, b.y + 3.5);
+      ctx.lineTo(b.x - fl, b.y);
+      ctx.lineTo(b.x - 3.5, b.y - 3.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function renderFrame(ctx, state, w, h) {
     const t = state.elapsed;
     ctx.save();
@@ -1152,8 +1367,11 @@
     const canShowUpgrade = emptyBlueCount <= 4 || state.gold >= 240;
 
     for (const tile of state.sortedTiles) {
-      drawHexTile(ctx, tile, state.hexR, t, isAffordable, blindCost);
+      const ownerRaceId = tile.owner === 'player' ? state.playerRaceId : (tile.owner === 'enemy' ? state.enemyRaceId : null);
+      drawHexTile(ctx, tile, state.hexR, t, isAffordable, blindCost, ownerRaceId);
     }
+
+    drawPlaguePools(ctx, state.plaguePools, state.hexR, t);
 
     for (const tile of state.sortedTiles) {
       if (tile.unit) {
@@ -1165,6 +1383,17 @@
 
     for (const p of state.projectiles) {
       drawProjectile(ctx, p, t);
+    }
+
+    drawBlizzardZones(ctx, state.blizzardZones, t);
+    drawStarfallBeams(ctx, state.starfallBeams);
+
+    if (state.bloodlustTimer > 0) {
+      ctx.save();
+      const pulse = 0.08 + 0.05 * Math.sin(t * 9);
+      ctx.fillStyle = 'rgba(239, 68, 68, ' + pulse.toFixed(3) + ')';
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
     }
 
     drawParticles(ctx, state.particles);
