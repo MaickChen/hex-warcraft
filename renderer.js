@@ -4,13 +4,14 @@
   const ISO_Y = 0.80;
   const INK = '#1b1f2a';
 
-  function hexPoints(cx, cy, r) {
+  function hexPoints(cx, cy, r, isoY) {
+    const iso = isoY || ISO_Y;
     const pts = [];
     for (let i = 0; i < 6; i++) {
       const angle = (Math.PI / 180) * (60 * i - 30);
       pts.push({
         x: cx + r * Math.cos(angle),
-        y: cy + r * Math.sin(angle) * ISO_Y
+        y: cy + r * Math.sin(angle) * iso
       });
     }
     return pts;
@@ -139,78 +140,334 @@
   }
 
 
-  function drawObstacleHex(ctx, tile, cx, cy, rr, depth, pts, time) {
-    const botPts = pts.map((p) => ({ x: p.x, y: p.y + depth * 1.15 }));
+  function drawBoardShoreline(ctx, state, isoY) {
+    const r = state.hexR;
+    const depth = r * 0.30;
+    ctx.save();
+
+    // Soft coastal foam/shallow-water halo around the entire chamfered board silhouette
+    ctx.fillStyle = 'rgba(110, 215, 255, 0.20)';
+    for (const t of state.tiles) {
+      const pts = hexPoints(t.x, t.y + depth * 0.45, r * 1.16, isoY);
+      tracePoly(ctx, pts);
+      ctx.fill();
+    }
+
+    // Deep drop shadow below the extruded board
+    ctx.fillStyle = 'rgba(6, 16, 32, 0.42)';
+    for (const t of state.tiles) {
+      const pts = hexPoints(t.x, t.y + depth * 1.45, r * 1.02, isoY);
+      tracePoly(ctx, pts);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawStylizedPine(ctx, x, y, sc) {
+    // Soft ground shadow
+    ctx.fillStyle = 'rgba(8, 32, 18, 0.30)';
     ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    ctx.lineTo(pts[1].x, pts[1].y);
-    ctx.lineTo(pts[2].x, pts[2].y);
-    ctx.lineTo(pts[3].x, pts[3].y);
-    ctx.lineTo(botPts[3].x, botPts[3].y);
-    ctx.lineTo(botPts[2].x, botPts[2].y);
-    ctx.lineTo(botPts[1].x, botPts[1].y);
-    ctx.lineTo(botPts[0].x, botPts[0].y);
-    ctx.closePath();
-    ctx.fillStyle = '#1c3a32';
+    ctx.ellipse(x + 1.2 * sc, y + 4.5 * sc, 5.8 * sc, 2.8 * sc, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(8, 15, 28, 0.7)';
-    ctx.lineWidth = 1.4;
+
+    // Trunk
+    ctx.fillStyle = '#6b4226';
+    ctx.fillRect(x - 1.3 * sc, y + 1.5 * sc, 2.6 * sc, 4.2 * sc);
+
+    // 3 layered Warcraft cartoon pine boughs with sunlit left face
+    for (let k = 0; k < 3; k++) {
+      const yy = y - k * 3.6 * sc;
+      const ww = (6.6 - k * 1.35) * sc;
+      const hh = (6.4 - k * 0.5) * sc;
+      ctx.beginPath();
+      ctx.moveTo(x, yy - hh);
+      ctx.lineTo(x + ww, yy + 1.8 * sc);
+      ctx.lineTo(x - ww, yy + 1.8 * sc);
+      ctx.closePath();
+      ctx.fillStyle = k === 2 ? '#228b45' : '#166534';
+      ctx.fill();
+      ctx.strokeStyle = '#0b3b1e';
+      ctx.lineWidth = 1.05;
+      ctx.stroke();
+
+      // Sunlit left facet highlight
+      ctx.beginPath();
+      ctx.moveTo(x, yy - hh + 0.8 * sc);
+      ctx.lineTo(x - ww * 0.72, yy + 1.2 * sc);
+      ctx.lineTo(x - ww * 0.08, yy + 1.0 * sc);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(134, 239, 172, 0.36)';
+      ctx.fill();
+    }
+  }
+
+  function drawMossyRock(ctx, x, y, sc) {
+    ctx.fillStyle = 'rgba(10, 24, 20, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2.6 * sc, 6.2 * sc, 3.0 * sc, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(x - 5.5 * sc, y + 2.2 * sc);
+    ctx.lineTo(x - 3.6 * sc, y - 3.2 * sc);
+    ctx.lineTo(x + 1.4 * sc, y - 4.0 * sc);
+    ctx.lineTo(x + 5.6 * sc, y + 0.6 * sc);
+    ctx.lineTo(x + 3.2 * sc, y + 3.2 * sc);
+    ctx.closePath();
+    ctx.fillStyle = '#64748b';
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.1;
     ctx.stroke();
 
-    tracePoly(ctx, pts);
-    const tg = ctx.createLinearGradient(cx, cy - rr * ISO_Y, cx, cy + rr * ISO_Y);
-    tg.addColorStop(0, '#3f6b58');
-    tg.addColorStop(1, '#24483c');
-    ctx.fillStyle = tg;
-    ctx.fill();
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = '#163028';
-    ctx.stroke();
-
-    // Rocky cliff faces
-    ctx.fillStyle = '#6b7280';
-    ctx.strokeStyle = '#1b1f2a';
-    ctx.lineWidth = 1.2;
+    // Sunlit top facet
     ctx.beginPath();
-    ctx.moveTo(cx - rr * 0.42, cy + rr * 0.18);
-    ctx.lineTo(cx - rr * 0.18, cy - rr * 0.08);
-    ctx.lineTo(cx + rr * 0.02, cy + rr * 0.16);
-    ctx.lineTo(cx - rr * 0.12, cy + rr * 0.34);
+    ctx.moveTo(x - 3.4 * sc, y - 3.0 * sc);
+    ctx.lineTo(x + 1.3 * sc, y - 3.8 * sc);
+    ctx.lineTo(x + 2.2 * sc, y - 0.5 * sc);
+    ctx.lineTo(x - 2.4 * sc, y - 0.2 * sc);
     ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
     ctx.fillStyle = '#94a3b8';
-    ctx.beginPath();
-    ctx.moveTo(cx + rr * 0.02, cy + rr * 0.22);
-    ctx.lineTo(cx + rr * 0.28, cy - rr * 0.02);
-    ctx.lineTo(cx + rr * 0.46, cy + rr * 0.2);
-    ctx.lineTo(cx + rr * 0.22, cy + rr * 0.36);
-    ctx.closePath();
     ctx.fill();
-    ctx.stroke();
+  }
 
-    // Pine trees
-    const pines = [[-0.22, -0.18, 0.9], [0.16, -0.28, 1.05], [0.02, -0.02, 0.78]];
-    for (const [px, py, sc] of pines) {
-      const x = cx + px * rr;
-      const y = cy + py * rr;
-      ctx.fillStyle = '#5b3a22';
-      ctx.fillRect(x - 1.3 * sc, y + 5 * sc, 2.6 * sc, 5 * sc);
-      ctx.fillStyle = '#14532d';
-      ctx.strokeStyle = '#052e16';
-      ctx.lineWidth = 1;
-      for (let k = 0; k < 3; k++) {
-        const yy = y - k * 4.2 * sc;
-        const ww = (7.2 - k * 1.5) * sc;
-        ctx.beginPath();
-        ctx.moveTo(x, yy - 8 * sc);
-        ctx.lineTo(x + ww, yy + 2 * sc);
-        ctx.lineTo(x - ww, yy + 2 * sc);
-        ctx.closePath();
+  function drawJungleHighlands(ctx, state, isoY, time) {
+    const islands = state.obstacleIslands || [];
+    if (islands.length === 0) return;
+
+    const r = state.hexR;
+    const depth = r * 0.34;
+    const lift = r * 0.16; // raised highland plateau feel
+    const tileMap = state.tileMap;
+
+    // Axial directions matching hexPoints (i=0 at -30 deg = NE corner):
+    // edge 0->1 (E): (+1, 0), edge 1->2 (SE): (0, +1), edge 2->3 (SW): (-1, +1),
+    // edge 3->4 (W): (-1, 0), edge 4->5 (NW): (0, -1), edge 5->0 (NE): (+1, -1)
+    const edgeDirs = [
+      [1, 0],
+      [0, 1],
+      [-1, 1],
+      [-1, 0],
+      [0, -1],
+      [1, -1]
+    ];
+
+    const isObs = (q, qr) => {
+      const nb = tileMap.get(q + ',' + qr);
+      return !!(nb && nb.obstacle);
+    };
+
+    ctx.save();
+
+    for (let idx = 0; idx < islands.length; idx++) {
+      const comp = islands[idx];
+      if (!comp || comp.length === 0) continue;
+
+      // Pass 1: Continuous 3D rocky cliff faces on exposed southern/outer edges
+      for (const t of comp) {
+        const pts = hexPoints(t.x, t.y - lift, r * 1.01, isoY);
+        const botY = depth + lift;
+        // South-facing edges are 1->2 (SE) and 2->3 (SW)
+        for (const ei of [1, 2]) {
+          const d = edgeDirs[ei];
+          if (isObs(t.q + d[0], t.r + d[1])) continue;
+          const p0 = pts[ei];
+          const p1 = pts[(ei + 1) % 6];
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.lineTo(p1.x, p1.y + botY);
+          ctx.lineTo(p0.x, p0.y + botY);
+          ctx.closePath();
+          const cg = ctx.createLinearGradient(0, p0.y, 0, p0.y + botY);
+          cg.addColorStop(0, ei === 0 ? '#5b6778' : '#4a5568');
+          cg.addColorStop(1, '#263242');
+          ctx.fillStyle = cg;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+
+          // Subtle vertical cliff strata line
+          const mx = (p0.x + p1.x) * 0.5;
+          const my = (p0.y + p1.y) * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(mx, my + 1.5);
+          ctx.lineTo(mx, my + botY - 1.5);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+
+      // Pass 2: Seamless merged highland grass plateau (slightly overlapping hexes eliminate internal seams)
+      let minY = Infinity, maxY = -Infinity;
+      for (const t of comp) {
+        if (t.y < minY) minY = t.y;
+        if (t.y > maxY) maxY = t.y;
+      }
+      const plateauGrad = ctx.createLinearGradient(0, minY - r, 0, maxY + r);
+      plateauGrad.addColorStop(0, '#59a657');
+      plateauGrad.addColorStop(0.5, '#3e8448');
+      plateauGrad.addColorStop(1, '#2a623c');
+
+      ctx.fillStyle = plateauGrad;
+      for (const t of comp) {
+        const pts = hexPoints(t.x, t.y - lift, r * 1.035, isoY);
+        tracePoly(ctx, pts);
         ctx.fill();
+      }
+
+      // Soft inner sunlit meadow patches
+      ctx.fillStyle = 'rgba(167, 243, 150, 0.16)';
+      for (const t of comp) {
+        const interiorCount = edgeDirs.reduce((acc, d) => acc + (isObs(t.q + d[0], t.r + d[1]) ? 1 : 0), 0);
+        if (interiorCount >= 3) {
+          ctx.beginPath();
+          ctx.ellipse(t.x, t.y - lift - r * 0.08, r * 0.62, r * 0.48 * isoY, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Outer mossy cliff-rim contour stroke (only on boundary edges of the island)
+      ctx.lineCap = 'round';
+      for (const t of comp) {
+        const pts = hexPoints(t.x, t.y - lift, r * 0.99, isoY);
+        for (let ei = 0; ei < 6; ei++) {
+          const d = edgeDirs[ei];
+          if (isObs(t.q + d[0], t.r + d[1])) continue;
+          const p0 = pts[ei];
+          const p1 = pts[(ei + 1) % 6];
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = (ei === 4 || ei === 5) ? 'rgba(187, 247, 178, 0.68)' : 'rgba(17, 48, 30, 0.62)';
+          ctx.lineWidth = (ei === 4 || ei === 5) ? 2.1 : 1.7;
+          ctx.stroke();
+        }
+      }
+
+      // Pass 3: Winding turquoise-blue mountain creek weaving through the interior of each island
+      // Compute ordered spine points by grouping island tiles by row and averaging x
+      const rowGroups = new Map();
+      for (const t of comp) {
+        if (!rowGroups.has(t.row)) rowGroups.set(t.row, []);
+        rowGroups.get(t.row).push(t);
+      }
+      const sortedRows = Array.from(rowGroups.keys()).sort((a, b) => a - b);
+      let creekSpine = [];
+      if (sortedRows.length >= 4) {
+        // Trim first and last row so the stream stays cleanly inside the highland plateau
+        const innerRows = sortedRows.slice(1, sortedRows.length - 1);
+        const spine = innerRows.map((rw, k) => {
+          const arr = rowGroups.get(rw);
+          const avgX = arr.reduce((s, u) => s + u.x, 0) / arr.length;
+          const avgY = arr.reduce((s, u) => s + u.y, 0) / arr.length - lift;
+          const sway = Math.sin(k * 1.15 + idx * 2.4) * r * 0.22;
+          return { x: avgX + sway, y: avgY };
+        });
+
+        const traceSpine = () => {
+          ctx.beginPath();
+          ctx.moveTo(spine[0].x, spine[0].y);
+          for (let i = 1; i < spine.length - 1; i++) {
+            const mx = (spine[i].x + spine[i + 1].x) * 0.5;
+            const my = (spine[i].y + spine[i + 1].y) * 0.5;
+            ctx.quadraticCurveTo(spine[i].x, spine[i].y, mx, my);
+          }
+          const last = spine[spine.length - 1];
+          ctx.lineTo(last.x, last.y);
+        };
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        // Warm sandy bank
+        traceSpine();
+        ctx.strokeStyle = 'rgba(196, 172, 126, 0.55)';
+        ctx.lineWidth = r * 0.54;
         ctx.stroke();
+
+        // Deep turquoise channel
+        traceSpine();
+        ctx.strokeStyle = '#0e8ab4';
+        ctx.lineWidth = r * 0.38;
+        ctx.stroke();
+
+        // Bright aqua water center
+        traceSpine();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = r * 0.24;
+        ctx.stroke();
+
+        // Animated water shimmer dashes
+        ctx.save();
+        traceSpine();
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.78)';
+        ctx.lineWidth = Math.max(1.4, r * 0.09);
+        ctx.setLineDash([r * 0.28, r * 0.42]);
+        ctx.lineDashOffset = -(time * 14 + idx * 20);
+        ctx.stroke();
+        ctx.restore();
+        creekSpine = spine;
+      }
+
+      // Pass 4: Clustered stylized pines & mossy rocks strictly recessed inside the highland
+      // Pull every prop away from adjacent playable lane hexes so nothing obscures playable tiles.
+      const props = [];
+      for (const t of comp) {
+        let pushX = 0;
+        let pushY = 0;
+        let obsNbs = 0;
+        for (const d of edgeDirs) {
+          const nb = tileMap.get((t.q + d[0]) + ',' + (t.r + d[1]));
+          if (nb && nb.obstacle) {
+            obsNbs++;
+            pushX += (nb.x - t.x);
+            pushY += (nb.y - t.y);
+          }
+        }
+        const plen = Math.hypot(pushX, pushY) || 1;
+        // Recessed anchor pulled toward interior obstacle neighbors
+        const pull = obsNbs >= 4 ? 0.06 : 0.26;
+        const ax = t.x + (pushX / plen) * r * pull;
+        const ay = t.y - lift + (pushY / plen) * r * pull;
+
+        const h = ((t.col * 37 + t.row * 73) % 100) / 100;
+        const baseScale = Math.max(0.68, r / 26);
+
+        if (obsNbs >= 4) {
+          // Dense interior cluster: 2 pines offset slightly away from stream center
+          const side = h > 0.5 ? 1 : -1;
+          props.push({ kind: 'pine', x: ax + side * r * 0.26, y: ay - r * 0.06, sc: baseScale * (0.95 + h * 0.22) });
+          if (h > 0.35) {
+            props.push({ kind: 'rock', x: ax - side * r * 0.22, y: ay + r * 0.14, sc: baseScale * 0.85 });
+          }
+        } else if (h > 0.28) {
+          // Border highland tile: single compact pine or mossy boulder pulled inward
+          props.push({
+            kind: h > 0.72 ? 'rock' : 'pine',
+            x: ax,
+            y: ay + r * 0.04,
+            sc: baseScale * (0.76 + (h % 0.2) * 0.9)
+          });
+        }
+      }
+
+      const nearCreek = (px, py) => {
+        for (let i = 0; i < creekSpine.length; i++) {
+          if (Math.hypot(px - creekSpine[i].x, py - creekSpine[i].y) < r * 0.42) return true;
+        }
+        return false;
+      };
+      props.sort((a, b) => a.y - b.y);
+      for (const p of props) {
+        if (nearCreek(p.x, p.y)) continue;
+        if (p.kind === 'pine') drawStylizedPine(ctx, p.x, p.y, p.sc);
+        else drawMossyRock(ctx, p.x, p.y, p.sc);
       }
     }
+
+    ctx.restore();
   }
 
   function drawChest(ctx, tile, r, time) {
@@ -219,38 +476,45 @@
     const cx = tile.x;
     const cy = tile.y - 2;
     const bob = Math.sin(time * 3 + tile.col) * 1.2;
+    const sc = Math.max(0.82, Math.min(1.15, r / 23));
     ctx.save();
     ctx.translate(cx, cy + bob);
+    ctx.scale(sc, sc);
+    if (!claimed) {
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 14);
+      glow.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+      glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = claimed ? '#a16207' : '#f59e0b';
     ctx.strokeStyle = '#1b1f2a';
     ctx.lineWidth = 1.4;
-    drawRoundRect(ctx, -8, -5, 16, 11, 2);
+    drawRoundRect(ctx, -8.5, -5.5, 17, 11.5, 2.5);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#fde68a';
-    ctx.fillRect(-8, -1.5, 16, 2.4);
+    ctx.fillRect(-8.5, -1.6, 17, 2.4);
     ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.arc(0, 0.2, 2.1, 0, Math.PI * 2);
+    ctx.arc(0, 0.2, 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
   }
 
-  function drawHexTile(ctx, tile, r, time, isAffordable, blindCost, ownerRaceId, isFrontline) {
+  function drawHexTile(ctx, tile, r, time, isAffordable, blindCost, ownerRaceId, isFrontline, isoY) {
+    if (tile.obstacle) return; // Rendered cohesively by drawJungleHighlands
+    const iso = isoY || ISO_Y;
     const flipLift = tile.flipAnim > 0 ? Math.sin(tile.flipAnim * Math.PI) * 11 : 0;
     const scale = tile.flipAnim > 0 ? 1 + Math.sin(tile.flipAnim * Math.PI) * 0.12 : 1;
     const cx = tile.x;
     const cy = tile.y - flipLift;
     const rr = r * 0.96 * scale;
-    const depth = r * 0.34;
-    const pts = hexPoints(cx, cy, rr);
-
-    if (tile.obstacle) {
-      drawObstacleHex(ctx, tile, cx, cy, rr, depth, pts, time);
-      ctx.restore();
-      return;
-    }
+    const depth = r * 0.30;
+    const pts = hexPoints(cx, cy, rr, iso);
 
     ctx.save();
     let topLight, topDark, sideColor, rimColor;
@@ -276,15 +540,17 @@
       sideColor = '#6f1b17';
       rimColor = '#ffaaa0';
     } else if (tile.lane === 'top' || tile.lane === 'bot') {
-      topLight = '#e7c27a';
-      topDark = '#c4924a';
-      sideColor = '#8a6230';
-      rimColor = '#f6e2b3';
+      // Warm light-golden sandy dirt road
+      topLight = '#f1d287';
+      topDark = '#d19f52';
+      sideColor = '#93672e';
+      rimColor = '#fbf0cc';
     } else if (tile.lane === 'mid') {
-      topLight = '#d9c7a2';
-      topDark = '#b08958';
-      sideColor = '#7a5a38';
-      rimColor = '#f3e6c8';
+      // Light off-white / cream cobblestone mid lane
+      topLight = '#f0eadc';
+      topDark = '#cfc5af';
+      sideColor = '#8a7f6a';
+      rimColor = '#fbf8f0';
     } else {
       topLight = '#9ad36a';
       topDark = '#5eae45';
@@ -306,31 +572,46 @@
     ctx.fillStyle = sideColor;
     ctx.fill();
     ctx.strokeStyle = 'rgba(8, 15, 28, 0.55)';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.3;
     ctx.stroke();
 
     tracePoly(ctx, pts);
-    const tg = ctx.createLinearGradient(cx, cy - rr * ISO_Y, cx, cy + rr * ISO_Y);
+    const tg = ctx.createLinearGradient(cx, cy - rr * iso, cx, cy + rr * iso);
     tg.addColorStop(0, topLight);
     tg.addColorStop(1, topDark);
     ctx.fillStyle = tg;
     ctx.fill();
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.65;
     ctx.strokeStyle = rimColor;
     ctx.stroke();
 
-    const innerPts = hexPoints(cx, cy, rr * 0.84);
+    const innerPts = hexPoints(cx, cy, rr * 0.84, iso);
     tracePoly(ctx, innerPts);
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
     if (tile.owner === 'neutral') {
-      ctx.fillStyle = 'rgba(255, 255, 200, 0.25)';
-      ctx.beginPath();
-      ctx.arc(cx - rr * 0.28, cy - rr * 0.12, 2.2, 0, Math.PI * 2);
-      ctx.arc(cx + rr * 0.24, cy + rr * 0.14, 1.8, 0, Math.PI * 2);
-      ctx.fill();
+      if (tile.lane === 'mid') {
+        // Subtle cobblestone paving joints
+        ctx.strokeStyle = 'rgba(130, 118, 96, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx - rr * 0.36, cy - rr * 0.06 * iso);
+        ctx.lineTo(cx + rr * 0.36, cy - rr * 0.06 * iso);
+        ctx.moveTo(cx - rr * 0.04, cy - rr * 0.42 * iso);
+        ctx.lineTo(cx - rr * 0.04, cy - rr * 0.06 * iso);
+        ctx.moveTo(cx + rr * 0.12, cy - rr * 0.06 * iso);
+        ctx.lineTo(cx + rr * 0.12, cy + rr * 0.36 * iso);
+        ctx.stroke();
+      } else {
+        // Subtle warm sand pebbles
+        ctx.fillStyle = 'rgba(255, 250, 220, 0.32)';
+        ctx.beginPath();
+        ctx.arc(cx - rr * 0.26, cy - rr * 0.12 * iso, 1.9, 0, Math.PI * 2);
+        ctx.arc(cx + rr * 0.22, cy + rr * 0.14 * iso, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     if (isBlight) {
@@ -351,7 +632,7 @@
     }
 
     if (tile.owner === 'enemy') {
-      drawDemonHorns(ctx, cx, cy - rr * ISO_Y * 0.74, Math.max(0.75, r / 30));
+      drawDemonHorns(ctx, cx, cy - rr * iso * 0.74, Math.max(0.70, r / 30));
     }
 
     if (tile.owner === 'player' && !tile.unit && isAffordable) {
@@ -2754,9 +3035,10 @@
     }
   }
 
-  function drawBlizzardZones(ctx, zones, time) {
+  function drawBlizzardZones(ctx, zones, time, isoY) {
+    const iso = isoY || ISO_Y;
     for (const bz of zones) {
-      const rad = bz.r || rad || 72;
+      const rad = bz.r || 72;
       const fade = Math.max(0, Math.min(1, bz.timer / 0.6));
       ctx.save();
       ctx.globalAlpha = fade;
@@ -2766,7 +3048,7 @@
       g.addColorStop(1, 'rgba(14, 165, 233, 0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.ellipse(bz.x, bz.y, rad, rad * ISO_Y, 0, 0, Math.PI * 2);
+      ctx.ellipse(bz.x, bz.y, rad, rad * iso, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
       ctx.lineWidth = 2.2;
@@ -2788,7 +3070,8 @@
     }
   }
 
-  function drawStarfallBeams(ctx, beams) {
+  function drawStarfallBeams(ctx, beams, isoY) {
+    const iso = isoY || ISO_Y;
     for (const bm of beams) {
       const ratio = Math.max(0, bm.life / bm.maxLife);
       ctx.save();
@@ -2802,7 +3085,7 @@
       ctx.fillRect(bm.x - bw / 2, bm.y - 240, bw, 246);
 
       ctx.beginPath();
-      ctx.ellipse(bm.x, bm.y, (1 - ratio) * 26 + 8, ((1 - ratio) * 26 + 8) * ISO_Y, 0, 0, Math.PI * 2);
+      ctx.ellipse(bm.x, bm.y, (1 - ratio) * 26 + 8, ((1 - ratio) * 26 + 8) * iso, 0, 0, Math.PI * 2);
       ctx.strokeStyle = '#e9d5ff';
       ctx.lineWidth = 2.5 * ratio;
       ctx.stroke();
@@ -2812,6 +3095,9 @@
 
   function renderFrame(ctx, state, w, h) {
     const t = state.elapsed;
+    const isoY = state.isoY || ISO_Y;
+    const cam = state.cam || { zoom: 1, panX: 0, panY: 0 };
+
     ctx.save();
     if (state.shake > 0) {
       const sx = (Math.random() - 0.5) * state.shake * 6;
@@ -2819,32 +3105,33 @@
       ctx.translate(sx, sy);
     }
 
+    // Screen-space ocean backdrop
     drawBackground(ctx, w, h, t);
+
+    // World-space camera transform (uniform scale keeps units, buildings, chests, badges, and text 1:1)
+    ctx.save();
+    ctx.translate(w / 2 + cam.panX, h / 2 + cam.panY);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-w / 2, -h / 2);
+
+    drawBoardShoreline(ctx, state, isoY);
 
     const emptyBlueCount = state.countEmptyPlayerHexes();
     const canShowUpgrade = emptyBlueCount <= 5 || state.gold >= 190;
 
+    // Draw playable hex tiles (lanes & bases)
     for (const tile of state.sortedTiles) {
+      if (tile.obstacle) continue;
       const ownerRaceId = tile.owner === 'player' ? state.playerRaceId : (tile.owner === 'enemy' ? state.enemyRaceId : null);
       const isFront = tile.owner === 'player' && !tile.unit && state.isFrontlineHex(tile);
       const tileCost = (tile.owner === 'player' && !tile.unit) ? state.getTileSummonCost(tile) : null;
       const tileAffordable = tileCost != null && state.gold >= tileCost;
-      drawHexTile(ctx, tile, state.hexR, t, tileAffordable, tileCost, ownerRaceId, isFront);
+      drawHexTile(ctx, tile, state.hexR, t, tileAffordable, tileCost, ownerRaceId, isFront, isoY);
       if (tile.chest && !tile.unit) drawChest(ctx, tile, state.hexR, t);
-      if (!tile.unit && tile.owner === 'neutral' && (tile.col + ',' + tile.row === '0,4' || tile.col + ',' + tile.row === '3,7' || tile.col + ',' + tile.row === '6,6')) {
-        const label = tile.lane === 'top' ? '上路' : tile.lane === 'bot' ? '下路' : '中路';
-        ctx.save();
-        ctx.font = '900 ' + Math.max(10, Math.round(state.hexR * 0.38)) + 'px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(60, 36, 12, 0.55)';
-        ctx.strokeText(label, tile.x, tile.y + 1);
-        ctx.fillStyle = 'rgba(255, 248, 230, 0.92)';
-        ctx.fillText(label, tile.x, tile.y + 1);
-        ctx.restore();
-      }
     }
+
+    // Draw cohesive continuous jungle highlands (2 islands, no lane text labels)
+    drawJungleHighlands(ctx, state, isoY, t);
 
     drawPlaguePools(ctx, state.plaguePools, state.hexR, t);
 
@@ -2875,8 +3162,12 @@
       drawVfx(ctx, state.vfx);
     }
 
-    drawBlizzardZones(ctx, state.blizzardZones, t);
-    drawStarfallBeams(ctx, state.starfallBeams);
+    drawBlizzardZones(ctx, state.blizzardZones, t, isoY);
+    drawStarfallBeams(ctx, state.starfallBeams, isoY);
+
+    drawParticles(ctx, state.particles);
+    drawFloatingTexts(ctx, state.floatingTexts);
+    ctx.restore(); // end world-space camera transform
 
     if (state.bloodlustTimer > 0) {
       ctx.save();
@@ -2886,8 +3177,6 @@
       ctx.restore();
     }
 
-    drawParticles(ctx, state.particles);
-    drawFloatingTexts(ctx, state.floatingTexts);
     ctx.restore();
   }
 

@@ -5,28 +5,36 @@
   const { ISO_Y, renderFrame } = global.HEX_RENDERER;
 
   const STORAGE_KEY = 'hex_warcraft_v1';
-  const COLS = 7;
-  const ROWS = 12;
-  const P_CIT = [1, 10];
-  const E_CIT = [5, 1];
+  const COLS = 9;
+  const ROWS = 16;
+  const P_CIT = [1, 14];
+  const E_CIT = [7, 1];
 
-  // 3-lane Summoner's-Rift style map. # = impassable forest/cliff divider.
-  // T/M/B = top / mid / bot lane. P/E = home bases (all lanes meet here).
-  const MAP_ROWS = [
-    'TTTTTTE',
-    'TTT#EEE',
-    'TTT#MEE',
-    'TT##M#B',
-    'TT##M#B',
-    'T###M#B',
-    'TT##M#B',
-    'TT#MM#B',
-    'PT#M##B',
-    'PPMMBBB',
-    'PPPBBBB',
-    'PPBBBBB'
+  // Exact 9x16 chamfered 180-degree symmetric 3-lane map.
+  // . = outside board, T/M/B = top/mid/bot lane, E/P = enemy/player base, C = corner chest, # = impassable jungle
+  const NORTH = [
+    '...TTTTEE',
+    '..TTTTEEE',
+    '.TTT###EE',
+    'TTC###M#B',
+    'TTT##MM#B',
+    'TT##MM#BB',
+    'TT##MM#BB',
+    'TT#MMM#BB'
   ];
-  const CHEST_CELLS = new Set(['0,1', '6,10']);
+
+  function swapSouthChar(ch) {
+    if (ch === 'T') return 'B';
+    if (ch === 'B') return 'T';
+    if (ch === 'E') return 'P';
+    if (ch === 'P') return 'E';
+    return ch;
+  }
+
+  const SOUTH = NORTH.slice().reverse().map((row) =>
+    row.split('').reverse().map(swapSouthChar).join('')
+  );
+  const MAP_ROWS = NORTH.concat(SOUTH);
 
   // Progressive Difficulty Curve (Stage 1 -> Stage 5+)
   function getStageConfig(stageNum) {
@@ -287,7 +295,11 @@
     tiles: [],
     sortedTiles: [],
     tileMap: new Map(),
-    hexR: 30,
+    obstacleIslands: [],
+    hexR: 24,
+    isoY: ISO_Y,
+    boardBounds: null,
+    cam: { zoom: 1, panX: 0, panY: 0 },
     canvasW: 390,
     canvasH: 640,
     projectiles: [],
@@ -409,6 +421,7 @@
   const dom = {
     canvas: document.getElementById('game-canvas'),
     stageWrap: document.getElementById('stage-wrap'),
+    btnResetView: document.getElementById('btn-reset-view'),
     toastLayer: document.getElementById('toast-layer'),
     btnPause: document.getElementById('btn-pause'),
     btnInfo: document.getElementById('btn-info'),
@@ -605,13 +618,16 @@
     state.tileMap.clear();
     for (let row = 0; row < ROWS; row++) {
       for (let col = 0; col < COLS; col++) {
+        const mark = (MAP_ROWS[row] || '')[col] || '.';
+        if (mark === '.') continue;
         const { q, r } = offsetToAxial(col, row);
-        const mark = (MAP_ROWS[row] || '')[col] || '#';
         const obstacle = mark === '#';
+        const chest = mark === 'C';
         const lane = obstacle ? 'wall'
           : mark === 'T' ? 'top'
           : mark === 'B' ? 'bot'
           : mark === 'M' ? 'mid'
+          : chest ? (row < ROWS / 2 ? 'top' : 'bot')
           : 'base';
         const tile = {
           col,
@@ -622,7 +638,7 @@
           owner: obstacle ? 'obstacle' : 'neutral',
           obstacle,
           lane,
-          chest: CHEST_CELLS.has(col + ',' + row),
+          chest,
           chestClaimed: { player: false, enemy: false },
           unit: null,
           x: 0,
@@ -635,19 +651,126 @@
       }
     }
 
+    // Group impassable jungle hexes into continuous islands for cohesive terrain art
+    const seen = new Set();
+    const islands = [];
+    for (const t of state.tiles) {
+      if (!t.obstacle || seen.has(t.key)) continue;
+      const comp = [];
+      const queue = [t];
+      seen.add(t.key);
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        comp.push(cur);
+        for (const nb of getNeighbors(cur)) {
+          if (nb.obstacle && !seen.has(nb.key)) {
+            seen.add(nb.key);
+            queue.push(nb);
+          }
+        }
+      }
+      comp.sort((a, b) => a.row - b.row || a.col - b.col);
+      islands.push(comp);
+    }
+    state.obstacleIslands = islands;
+
     layoutBoard();
+  }
+
+  function clampCamera() {
+    const cam = state.cam;
+    cam.zoom = Math.max(1, Math.min(4, cam.zoom || 1));
+    if (cam.zoom <= 1.001) {
+      cam.zoom = 1;
+      cam.panX = 0;
+      cam.panY = 0;
+      return;
+    }
+    const w = state.canvasW;
+    const h = state.canvasH;
+    const maxPanX = (w * (cam.zoom - 1)) * 0.52 + 24;
+    const maxPanY = (h * (cam.zoom - 1)) * 0.52 + 24;
+    cam.panX = Math.max(-maxPanX, Math.min(maxPanX, cam.panX));
+    cam.panY = Math.max(-maxPanY, Math.min(maxPanY, cam.panY));
+  }
+
+  function resetCamera() {
+    state.cam.zoom = 1;
+    state.cam.panX = 0;
+    state.cam.panY = 0;
+  }
+
+  function screenToWorld(sx, sy) {
+    const w = state.canvasW;
+    const h = state.canvasH;
+    const cam = state.cam;
+    return {
+      x: (sx - w / 2 - cam.panX) / cam.zoom + w / 2,
+      y: (sy - h / 2 - cam.panY) / cam.zoom + h / 2
+    };
+  }
+
+  function worldToScreen(wx, wy) {
+    const w = state.canvasW;
+    const h = state.canvasH;
+    const cam = state.cam;
+    return {
+      x: (wx - w / 2) * cam.zoom + w / 2 + cam.panX,
+      y: (wy - h / 2) * cam.zoom + h / 2 + cam.panY
+    };
+  }
+
+  function zoomAt(anchorX, anchorY, nextZoom) {
+    const w = state.canvasW;
+    const h = state.canvasH;
+    const cam = state.cam;
+    const clampedZoom = Math.max(1, Math.min(4, nextZoom));
+    const worldBefore = screenToWorld(anchorX, anchorY);
+    cam.zoom = clampedZoom;
+    cam.panX = anchorX - w / 2 - (worldBefore.x - w / 2) * cam.zoom;
+    cam.panY = anchorY - h / 2 - (worldBefore.y - h / 2) * cam.zoom;
+    clampCamera();
   }
 
   function layoutBoard() {
     const w = state.canvasW;
     const h = state.canvasH;
-    const maxRByW = (w - 22) / ((COLS + 0.5) * Math.sqrt(3));
-    const maxRByH = (h - 56) / ((ROWS - 1) * 1.5 * ISO_Y + 2.5 * ISO_Y);
-    state.hexR = Math.max(20, Math.min(34, maxRByW, maxRByH));
 
-    const r = state.hexR;
-    const dx = Math.sqrt(3) * r;
-    const dy = 1.5 * r * ISO_Y;
+    // Exact unit-radius extents of all valid chamfered tiles
+    let minColU = Infinity, maxColU = -Infinity, minRow = Infinity, maxRow = -Infinity;
+    for (const t of state.tiles) {
+      const cu = t.col + (t.row % 2 === 1 ? 0.5 : 0);
+      if (cu < minColU) minColU = cu;
+      if (cu > maxColU) maxColU = cu;
+      if (t.row < minRow) minRow = t.row;
+      if (t.row > maxRow) maxRow = t.row;
+    }
+
+    const SQRT3 = Math.sqrt(3);
+    const wUnits = (maxColU - minColU + 1) * SQRT3; // full horizontal visual width in units of r
+    const rowSpan = maxRow - minRow;                // 15 for 16 rows
+    const hCoeff = rowSpan * 1.5 + 2.0;             // 24.5 * isoY
+    const depthRatio = 0.30;                        // 3D hex side extrusion depth / r
+
+    // Target 95%-98% width and 93%-97% height of the battle stage without clipping
+    const targetW = w * 0.965;
+    const targetH = h * 0.950;
+
+    const rFromW = targetW / wUnits;
+    const idealIsoY = ((targetH / rFromW) - depthRatio) / hCoeff;
+    // Allow natural isometric-to-tall-portrait hex aspect ratio without stretching units/text
+    const isoY = Math.max(0.74, Math.min(1.16, idealIsoY));
+    const rFromH = targetH / (hCoeff * isoY + depthRatio);
+    const r = Math.max(14, Math.min(rFromW, rFromH));
+
+    state.hexR = r;
+    state.isoY = isoY;
+
+    const dx = SQRT3 * r;
+    const dy = 1.5 * r * isoY;
+    const halfW = dx / 2;
+    const halfH = r * isoY;
+    const depth = r * depthRatio;
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const t of state.tiles) {
@@ -659,14 +782,35 @@
       if (t.y > maxY) maxY = t.y;
     }
 
-    const ox = (w - (minX + maxX)) / 2;
-    const oy = (h - (minY + maxY)) / 2 - 4;
+    const visMinX = minX - halfW;
+    const visMaxX = maxX + halfW;
+    const visMinY = minY - halfH;
+    const visMaxY = maxY + halfH + depth;
+
+    const ox = (w - (visMinX + visMaxX)) / 2;
+    const oy = (h - (visMinY + visMaxY)) / 2;
     for (const t of state.tiles) {
       t.x += ox;
       t.y += oy;
     }
 
+    const bMinX = visMinX + ox;
+    const bMaxX = visMaxX + ox;
+    const bMinY = visMinY + oy;
+    const bMaxY = visMaxY + oy;
+    state.boardBounds = {
+      minX: bMinX,
+      maxX: bMaxX,
+      minY: bMinY,
+      maxY: bMaxY,
+      width: bMaxX - bMinX,
+      height: bMaxY - bMinY,
+      fillW: (bMaxX - bMinX) / w,
+      fillH: (bMaxY - bMinY) / h
+    };
+
     state.sortedTiles = [...state.tiles].sort((a, b) => a.y - b.y || a.x - b.x);
+    clampCamera();
   }
 
   function getNeighbors(tile) {
@@ -732,34 +876,35 @@
     state.lastSynergyLv = 0;
 
     buildBoard();
+    resetCamera();
 
     const pRace = RACES[state.playerRaceId];
     const eRace = RACES[state.enemyRaceId];
     const cfg = state.stageCfg;
 
-    // Player starting territory (bottom-left)
+    // Player starting territory (bottom-left: 7-hex base + 5 lane-exit hexes, 180-deg symmetric with enemy)
     const pCoords = [
-      [1, 10], [0, 10], [2, 10], [0, 9], [1, 9], [2, 9],
-      [0, 8], [1, 8], [0, 11], [1, 11], [2, 11], [3, 10]
+      [0, 13], [1, 13], [0, 14], [1, 14], [2, 14], [0, 15], [1, 15],
+      [0, 12], [0, 11], [2, 12], [3, 14], [2, 15]
     ];
     for (const c of pCoords) {
       const t = tileAtColRow(c[0], c[1]);
-      if (t) t.owner = 'player';
+      if (t && !t.obstacle) t.owner = 'player';
     }
     const pCitTile = tileAtColRow(P_CIT[0], P_CIT[1]);
     pCitTile.unit = createUnitFromDef(pRace.citadel, 'player', pRace.id, true);
 
-    // Enemy starting territory (kept in enemy half so battles clash naturally in mid-board)
+    // Enemy starting territory (exact 180-deg mirror of player starting territory)
     const eCoords = [
-      [5, 1], [4, 1], [6, 1], [6, 0], [5, 0], [4, 0],
-      [4, 2], [5, 2], [6, 2], [6, 3], [3, 0]
+      [8, 2], [7, 2], [8, 1], [7, 1], [6, 1], [8, 0], [7, 0],
+      [8, 3], [8, 4], [6, 3], [5, 1], [6, 0]
     ];
     if (cfg.stage >= 3) {
-      eCoords.push([2, 1], [4, 3], [6, 4]);
+      eCoords.push([4, 1], [6, 4], [8, 5]);
     }
     for (const c of eCoords) {
       const t = tileAtColRow(c[0], c[1]);
-      if (t) t.owner = 'enemy';
+      if (t && !t.obstacle) t.owner = 'enemy';
     }
 
     const eCitTile = tileAtColRow(E_CIT[0], E_CIT[1]);
@@ -769,21 +914,21 @@
     // Place initial enemy backline mine on Stage 3+
     const eMineDef = eRace.units.find((u) => u.kind === 'mine');
     if (cfg.startWithMine && eMineDef) {
-      const mTile = tileAtColRow(6, 1);
-      if (mTile && !mTile.unit) {
+      const mTile = tileAtColRow(8, 1);
+      if (mTile && !mTile.obstacle && !mTile.unit) {
         mTile.unit = createScaledEnemyUnit(eMineDef, eRace.id, cfg, 1);
       }
     }
 
-    // Place initial enemy defenders/outposts
+    // Place initial enemy defenders/outposts along all 3 lanes (all non-obstacle)
     const ePool = eRace.units.filter((u) => u.kind !== 'mine');
     const starters = [
-      { pos: [4, 2], idx: 2 }, // mid mouth
-      { pos: [2, 1], idx: 3 }, // top lane
-      { pos: [6, 3], idx: 0 }, // bot lane
-      { pos: [4, 3], idx: 1 }, // mid defender
-      { pos: [1, 2], idx: 2 }, // top flank
-      { pos: [6, 4], idx: 0 }  // bot flank
+      { pos: [6, 3], idx: 2 }, // mid mouth
+      { pos: [5, 1], idx: 3 }, // top lane
+      { pos: [8, 3], idx: 0 }, // bot lane
+      { pos: [6, 4], idx: 1 }, // mid defender
+      { pos: [4, 1], idx: 2 }, // top flank
+      { pos: [8, 5], idx: 0 }  // bot flank
     ];
     const starterCount = Math.min(starters.length, cfg.starters);
     for (let i = 0; i < starterCount; i++) {
@@ -1831,15 +1976,14 @@
   function laneForTile(tile, team) {
     if (!tile || tile.obstacle) return 'mid';
     if (tile.lane === 'top' || tile.lane === 'mid' || tile.lane === 'bot') return tile.lane;
-    // Home-base hexes feed a lane by which exit they sit beside.
+    // Home-base hexes feed a lane by which exit they sit beside (symmetric 9x16 bases).
     if (team === 'player') {
-      if (tile.col <= 0 || (tile.col <= 1 && tile.row <= 8)) return 'top';
-      if (tile.row >= 11 || tile.col >= 3 || (tile.col >= 2 && tile.row >= 10)) return 'bot';
+      if (tile.col === 0 && tile.row <= 14) return 'top';
+      if (tile.row === 15 || tile.col >= 2) return 'bot';
       return 'mid';
     }
-    if (tile.row <= 0 || (tile.col <= 3 && tile.row <= 1)) return 'top';
-    if (tile.col >= 6 || (tile.col >= 6 && tile.row <= 3)) return 'bot';
-    if (tile.col >= 6) return 'bot';
+    if (tile.row === 0 || tile.col <= 6) return 'top';
+    if (tile.col === 8 && tile.row >= 1) return 'bot';
     return 'mid';
   }
 
@@ -2584,13 +2728,14 @@
     }
   }
 
-  function findTileAtPoint(px, py) {
+  function findTileAtPoint(wx, wy) {
     let best = null;
     let bestDist = Infinity;
-    const hitR = state.hexR * 0.96;
+    const hitR = state.hexR * 0.98;
+    const iso = state.isoY || ISO_Y;
     for (const t of state.tiles) {
-      const dx = px - t.x;
-      const dy = (py - t.y) / ISO_Y;
+      const dx = wx - t.x;
+      const dy = (wy - t.y) / iso;
       const d = Math.hypot(dx, dy);
       if (d <= hitR && d < bestDist) {
         bestDist = d;
@@ -2600,14 +2745,11 @@
     return best;
   }
 
-  dom.canvas.addEventListener('pointerdown', (e) => {
+  function handleTileTap(sx, sy) {
     if (state.phase !== 'playing') return;
-    SFX.unlock();
-    const rect = dom.canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
-    const tile = findTileAtPoint(px, py);
-    if (!tile) return;
+    const world = screenToWorld(sx, sy);
+    const tile = findTileAtPoint(world.x, world.y);
+    if (!tile || tile.obstacle) return;
 
     if (tile.owner === 'player' && !tile.unit) {
       if (!trySummonOnTile(tile)) {
@@ -2616,7 +2758,135 @@
     } else if (tile.unit && tile.unit.team === 'player') {
       tryUpgradeTile(tile);
     }
+  }
+
+  // Unified Camera Pan / Pinch-to-Zoom / Tap-vs-Drag Input
+  const DRAG_THRESHOLD = 8;
+  const activePointers = new Map();
+  let dragState = null;
+  let pinchState = null;
+  let suppressTap = false;
+
+  function getCanvasLocal(e) {
+    const rect = dom.canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  dom.canvas.addEventListener('pointerdown', (e) => {
+    SFX.unlock();
+    const pt = getCanvasLocal(e);
+    activePointers.set(e.pointerId, pt);
+    try { dom.canvas.setPointerCapture(e.pointerId); } catch (err) {}
+
+    if (activePointers.size === 1) {
+      suppressTap = false;
+      pinchState = null;
+      dragState = {
+        id: e.pointerId,
+        startX: pt.x,
+        startY: pt.y,
+        startPanX: state.cam.panX,
+        startPanY: state.cam.panY,
+        moved: false
+      };
+    } else if (activePointers.size === 2) {
+      suppressTap = true;
+      dragState = null;
+      const pts = Array.from(activePointers.values());
+      const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      pinchState = {
+        startDist: dist,
+        startZoom: state.cam.zoom,
+        lastMidX: midX,
+        lastMidY: midY
+      };
+      dom.canvas.classList.add('dragging');
+    }
   });
+
+  dom.canvas.addEventListener('pointermove', (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    const pt = getCanvasLocal(e);
+    activePointers.set(e.pointerId, pt);
+
+    if (activePointers.size === 2 && pinchState) {
+      const pts = Array.from(activePointers.values());
+      const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      // Apply midpoint pan delta first, then zoom around current midpoint
+      state.cam.panX += midX - pinchState.lastMidX;
+      state.cam.panY += midY - pinchState.lastMidY;
+      pinchState.lastMidX = midX;
+      pinchState.lastMidY = midY;
+      const targetZoom = pinchState.startZoom * (dist / pinchState.startDist);
+      zoomAt(midX, midY, targetZoom);
+      return;
+    }
+
+    if (activePointers.size === 1 && dragState && dragState.id === e.pointerId) {
+      const dx = pt.x - dragState.startX;
+      const dy = pt.y - dragState.startY;
+      if (!dragState.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD) {
+        dragState.moved = true;
+        suppressTap = true;
+        dom.canvas.classList.add('dragging');
+      }
+      if (dragState.moved && state.cam.zoom > 1.001) {
+        state.cam.panX = dragState.startPanX + dx;
+        state.cam.panY = dragState.startPanY + dy;
+        clampCamera();
+      }
+    }
+  });
+
+  function finishPointer(e, cancelled) {
+    if (!activePointers.has(e.pointerId)) return;
+    const pt = getCanvasLocal(e);
+    activePointers.delete(e.pointerId);
+
+    if (activePointers.size === 0) {
+      dom.canvas.classList.remove('dragging');
+      const shouldTap = !cancelled && !suppressTap && dragState && dragState.id === e.pointerId && !dragState.moved;
+      dragState = null;
+      pinchState = null;
+      suppressTap = false;
+      if (shouldTap) {
+        handleTileTap(pt.x, pt.y);
+      }
+    } else if (activePointers.size === 1) {
+      // Transition cleanly from 2-finger pinch to 1-finger pan without firing a tap
+      pinchState = null;
+      const rem = activePointers.entries().next().value;
+      dragState = {
+        id: rem[0],
+        startX: rem[1].x,
+        startY: rem[1].y,
+        startPanX: state.cam.panX,
+        startPanY: state.cam.panY,
+        moved: true
+      };
+    }
+  }
+
+  dom.canvas.addEventListener('pointerup', (e) => finishPointer(e, false));
+  dom.canvas.addEventListener('pointercancel', (e) => finishPointer(e, true));
+
+  dom.canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const pt = getCanvasLocal(e);
+    const factor = Math.exp(-e.deltaY * 0.0016);
+    zoomAt(pt.x, pt.y, state.cam.zoom * factor);
+  }, { passive: false });
+
+  if (dom.btnResetView) {
+    dom.btnResetView.addEventListener('click', () => {
+      SFX.unlock();
+      resetCamera();
+    });
+  }
 
   // UI Button Bindings
   dom.btnStartGame.addEventListener('click', () => {
@@ -2731,6 +3001,24 @@
     trySummonOnTile,
     tryUpgradeTile,
     castUltimate: castPlayerUltimate,
+    setCamera: (zoom, panX, panY) => {
+      state.cam.zoom = zoom;
+      state.cam.panX = panX || 0;
+      state.cam.panY = panY || 0;
+      clampCamera();
+      renderFrame(ctx, state, state.canvasW, state.canvasH);
+    },
+    zoomAt: (sx, sy, zoom) => {
+      zoomAt(sx, sy, zoom);
+      renderFrame(ctx, state, state.canvasW, state.canvasH);
+    },
+    resetCamera: () => {
+      resetCamera();
+      renderFrame(ctx, state, state.canvasW, state.canvasH);
+    },
+    screenToWorld,
+    worldToScreen,
+    getNeighbors,
     step: (sec) => {
       const steps = Math.ceil(sec / 0.04);
       for (let i = 0; i < steps; i++) stepGame(0.04);
