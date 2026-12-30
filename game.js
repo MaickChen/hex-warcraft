@@ -526,6 +526,60 @@
     }
   }
 
+  // Population includes every combat unit, mine and tower; citadels are excluded.
+  // Undead skeletons also count. Only skeleton summons may use up to 3 extra slots,
+  // preserving the Undead passive and ultimate while keeping the army bounded.
+  const POP_CAPS = [12, 18, 24];
+  const SKELETON_POP_BUFFER = 3;
+
+  function getPopulation(team) {
+    let pop = 0, skeletons = 0, star = 1;
+    for (const t of state.tiles) {
+      const u = t.unit;
+      if (!u || u.team !== team) continue;
+      if (u.isCitadel) {
+        star = u.star || 1;
+        continue;
+      }
+      pop++;
+      if (u.id === 'ud_skeleton') skeletons++;
+    }
+    const cap = POP_CAPS[Math.max(1, Math.min(3, star)) - 1];
+    return { pop, cap, star, skeletons, regular: pop - skeletons, bonus: SKELETON_POP_BUFFER };
+  }
+
+  function hasPopulationRoom(team) {
+    const p = getPopulation(team);
+    return p.pop < p.cap;
+  }
+
+  function hasSkeletonRoom(team) {
+    const p = getPopulation(team);
+    return p.pop < p.cap + SKELETON_POP_BUFFER;
+  }
+
+  function tryUpgradeEnemyCitadel() {
+    const t = tileAtColRow(E_CIT[0], E_CIT[1]);
+    const u = t && t.unit;
+    if (!u || !u.isCitadel || u.team !== 'enemy' || u.star >= 3) return false;
+    const cost = state.getUnitUpgradeCost(u);
+    if (state.enemyGold < cost) return false;
+    state.enemyGold -= cost;
+    u.star++;
+    const oldMax = u.maxHp;
+    u.maxHp = Math.round(u.maxHp * 1.45);
+    u.hp = Math.min(u.maxHp, u.hp + Math.round((u.maxHp - oldMax) + oldMax * 0.20));
+    u.dmg = Math.round(u.dmg * 1.45);
+    u.range = +(u.range + 0.45).toFixed(2);
+    if (u.citadelIncome && u.citadelIncome[u.star - 1]) u.income = u.citadelIncome[u.star - 1];
+    if (u.tierNames && u.tierNames[u.star - 1]) u.name = u.tierNames[u.star - 1];
+    u.spawnAnim = 1;
+    state.enemyUpgrades++;
+    spawnBurst(t.x, t.y - 10, '#ff5252', 20, 82, true);
+    addFloatingText(t.x, t.y - 30, '敌军主城 ★' + u.star + '!', '#ffaaa0', 14);
+    return true;
+  }
+
   function createUnitFromDef(def, team, raceId, isCitadel) {
     return {
       uid: state.nextUid++,
@@ -578,8 +632,9 @@
       poisonTickTimer: 0,
       poisonDmg: 0,
       poisonTeam: null,
-      canMove: !isCitadel && !!def.canMove,
-      moveCd: def.moveCd || 1.2,
+      // Siege machines march slowly until an enemy enters their attack range.
+      canMove: !isCitadel && (def.kind === 'siege' || !!def.canMove),
+      moveCd: !isCitadel && def.kind === 'siege' ? 1.8 : (def.moveCd || 1.2),
       moveTimer: 0.45 + Math.random() * 0.4,
       moveFromX: 0,
       moveFromY: 0,
@@ -1089,7 +1144,8 @@
 
   function trySummonOnTile(tile) {
     if (state.phase !== 'playing') return false;
-    if (!tile || tile.owner !== 'player' || tile.unit) return false;
+    if (!tile || tile.obstacle || tile.owner !== 'player' || tile.unit) return false;
+    if (!hasPopulationRoom('player')) return false;
     const isFront = state.isFrontlineHex(tile);
     const cost = state.getTileSummonCost(tile);
     if (state.gold < cost) return false;
@@ -1137,7 +1193,7 @@
       SFX.upgrade();
       spawnBurst(tile.x, tile.y - 10, '#facc15', 20, 82, true);
       addFloatingText(tile.x, tile.y - 30, '★' + u.star + ' ' + u.name + '!', '#fde047', 14);
-      showToast('🏰 主城升级为【' + u.name + '】(+收入 +' + u.income + '/s · 攻防射程提升)');
+      showToast('🏰 主城升级为【' + u.name + '】(+收入 +' + u.income + '/s · 人口上限 ' + getPopulation('player').cap + ')');
     } else {
       const hpMult = u.star === 2 ? 1.62 : 1.52;
       const dmgMult = u.star === 2 ? 1.52 : 1.45;
@@ -1428,6 +1484,7 @@
       });
 
     for (let i = 0; i < count && i < emptyRed.length; i++) {
+      if (!hasPopulationRoom('enemy')) break; // Remaining wave slots upgrade existing defenders.
       const spot = emptyRed[i];
       const def = pickEnemyCombatDef(eRace, cfg, true);
       const star = (waveNum === 2 && cfg.stage >= 3) ? 2 : 1;
@@ -1561,7 +1618,7 @@
       }
       let spawned = 0;
       for (const spot of cands) {
-        if (spawned >= 5 || countActiveSkeletons('player') >= 8) break;
+        if (spawned >= 5 || countActiveSkeletons('player') >= 8 || !hasSkeletonRoom('player')) break;
         if (spot.owner !== 'player') flipTileTo(spot, 'player');
         spot.unit = createUnitFromDef(SKELETON_UNIT, 'player', 'undead', false);
         spawnBurst(spot.x, spot.y - 6, '#a855f7', 10, 56, true);
@@ -1678,6 +1735,7 @@
     } else {
       if (countActiveSkeletons('player') >= 6) return;
     }
+    if (!hasSkeletonRoom(team)) return;
     if (Math.random() > syn.tier.summonChance) return;
 
     const cands = getNeighbors(nearTile).filter((nb) => nb.owner === team && !nb.unit);
@@ -1798,6 +1856,25 @@
       }
     }
 
+    // Enemy citadel upgrades unlock the same population tiers as the player's.
+    const enemyPop = getPopulation('enemy');
+    if (enemyPop.pop >= enemyPop.cap - 1 && eCit.unit && eCit.unit.star < 3) {
+      if (tryUpgradeEnemyCitadel()) return;
+    }
+    if (enemyPop.pop >= enemyPop.cap) {
+      const candidates = state.tiles
+        .filter((t) => t.unit && t.unit.team === 'enemy' && !t.unit.isCitadel && t.unit.kind !== 'mine' && t.unit.star < cfg.maxStar)
+        .sort((a, b) => a.unit.star - b.unit.star || hexDist(a, pCit) - hexDist(b, pCit));
+      // Alternate between saving for the citadel and strengthening existing troops.
+      const citMaxed = !eCit.unit || eCit.unit.star >= 3;
+      state.enemyCapTurns = (state.enemyCapTurns || 0) + 1;
+      if (candidates.length > 0 && (citMaxed || state.enemyCapTurns % 3 === 0)) {
+        tryUpgradeEnemyTile(candidates[0], false);
+      }
+      tryAntiSoftlockClaim('enemy');
+      return;
+    }
+
     // 1. Build backline Gold Mines early for real enemy economy
     const mineDef = eRace.units.find((u) => u.kind === 'mine');
     const mineCost = Math.round(55 * cfg.costDiscount);
@@ -1834,7 +1911,7 @@
 
     // 3. Tactical Frontline Combat Deployment + Red Expansion toward Player Citadel
     const deployCost = state.getEnemyDeployCost();
-    if (emptyRed.length > 0 && enemyTotal < cfg.maxUnits && state.enemyGold >= deployCost) {
+    if (emptyRed.length > 0 && hasPopulationRoom('enemy') && state.enemyGold >= deployCost) {
       state.enemyGold -= deployCost;
       // 3-lane awareness: answer the lane the player is pushing, otherwise rotate Top / Mid / Bot.
       const lanePressure = { top: 0, mid: 0, bot: 0 };
@@ -1897,6 +1974,22 @@
     let mines = 0;
     for (const t of state.tiles) {
       if (t.unit && t.unit.team === 'player' && t.unit.kind === 'mine') mines++;
+    }
+
+    if (!hasPopulationRoom('player')) {
+      // At the cap, expand the citadel first; otherwise strengthen existing units.
+      if (pCit && pCit.unit && pCit.unit.isCitadel && pCit.unit.star < 3) {
+        if (tryUpgradeTile(pCit)) state.autoTimer = 0.5;
+        else state.autoTimer = 0.3;
+        return;
+      }
+      const upgrades = state.tiles
+        .filter((t) => t.unit && t.unit.team === 'player' && t.unit.star < 3 && state.gold >= state.getUnitUpgradeCost(t.unit))
+        .sort((a, b) => a.unit.star - b.unit.star || hexDist(a, eCit) - hexDist(b, eCit));
+      const combatUpgrade = upgrades.find((t) => t.unit.kind !== 'mine') || upgrades[0];
+      if (combatUpgrade) tryUpgradeTile(combatUpgrade);
+      state.autoTimer = 0.55;
+      return;
     }
 
     // Mix in affordable unit / citadel star-ups once base summon cost climbs
@@ -2001,28 +2094,6 @@
     return 5;
   }
 
-  function pathField(goal, preferred) {
-    const dist = new Map();
-    if (!goal || goal.obstacle) return dist;
-    const open = [{ tile: goal, d: 0 }];
-    dist.set(goal.key, 0);
-    while (open.length) {
-      let bi = 0;
-      for (let i = 1; i < open.length; i++) if (open[i].d < open[bi].d) bi = i;
-      const cur = open.splice(bi, 1)[0];
-      if (cur.d !== dist.get(cur.tile.key)) continue;
-      for (const nb of walkableNeighbors(cur.tile)) {
-        const nd = cur.d + laneStepCost(nb, preferred);
-        const prev = dist.has(nb.key) ? dist.get(nb.key) : Infinity;
-        if (nd < prev) {
-          dist.set(nb.key, nd);
-          open.push({ tile: nb, d: nd });
-        }
-      }
-    }
-    return dist;
-  }
-
   function chooseMarchGoal(tile, unit) {
     const oppCit = unit.team === 'player' ? tileAtColRow(E_CIT[0], E_CIT[1]) : tileAtColRow(P_CIT[0], P_CIT[1]);
     const preferred = unit.lane || laneForTile(tile, unit.team);
@@ -2054,56 +2125,190 @@
     spawnBurst(tile.x, tile.y - 6, '#facc15', 12, 60, true);
   }
 
+  function canYieldToFriendly(unit, other) {
+    return !!other && other.team === unit.team && !other.isCitadel && !!other.canMove && other.kind !== 'mine';
+  }
+
+  // Forward route to an attack position. Friendly mobile units add congestion cost;
+  // terrain, stationary buildings and enemy-occupied hexes are never traversed.
+  function findTrafficRoute(start, unit, goal, preferred, escapeBuildings = false) {
+    if (!goal || goal.obstacle) return [];
+    const reach = Math.max(1, Math.floor((unit.range || 1) + 0.0001));
+    const dist = new Map([[start.key, 0]]);
+    const prev = new Map();
+    const heap = [];
+    function push(node) {
+      heap.push(node);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[p].d <= node.d) break;
+        heap[i] = heap[p];
+        i = p;
+      }
+      heap[i] = node;
+    }
+    function pop() {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length > 0) {
+        let i = 0;
+        while (true) {
+          const l = i * 2 + 1, r = l + 1;
+          if (l >= heap.length) break;
+          const c = r < heap.length && heap[r].d < heap[l].d ? r : l;
+          if (heap[c].d >= last.d) break;
+          heap[i] = heap[c];
+          i = c;
+        }
+        heap[i] = last;
+      }
+      return top;
+    }
+    push({ tile: start, d: 0 });
+    while (heap.length > 0) {
+      const cur = pop();
+      if (cur.d !== dist.get(cur.tile.key)) continue;
+      if (cur.tile !== start && hexDist(cur.tile, goal) <= reach) {
+        const route = [];
+        let t = cur.tile;
+        while (t !== start) {
+          route.push(t);
+          t = prev.get(t.key);
+        }
+        return route.reverse();
+      }
+      for (const nb of walkableNeighbors(cur.tile)) {
+        const friendlyBuilding = escapeBuildings && nb.unit && nb.unit.team === unit.team && !canYieldToFriendly(unit, nb.unit);
+        if (nb.unit && !canYieldToFriendly(unit, nb.unit) && !friendlyBuilding) continue;
+        let cost = laneStepCost(nb, preferred);
+        if (nb.unit) cost += friendlyBuilding ? 6 : 1.6;
+        if (cur.tile === start && nb.key === unit.lastTileKey) cost += 1.2;
+        const nd = cur.d + cost;
+        if (nd < (dist.has(nb.key) ? dist.get(nb.key) : Infinity)) {
+          dist.set(nb.key, nd);
+          prev.set(nb.key, cur.tile);
+          push({ tile: nb, d: nd });
+        }
+      }
+    }
+    return [];
+  }
+
+  function moveUnitTo(from, dest, unit) {
+    dest.unit = unit;
+    unit.lastTileKey = from.key;
+    unit.moveFromX = from.x;
+    unit.moveFromY = from.y;
+    unit.moveProgress = 0;
+    unit.facingAngle = Math.atan2(dest.y - from.y, dest.x - from.x);
+    unit.moveTimer = unit.moveCd * (0.92 + Math.random() * 0.16);
+    state.movesCount++;
+    if (unit.id === 'ne_ancient') state.ancientMoves++;
+  }
+
   function tryAdvanceSoldier(tile, unit) {
     assignUnitLane(unit, tile);
     const preferred = unit.lane || 'mid';
     const goalTile = chooseMarchGoal(tile, unit);
     if (!goalTile || goalTile.obstacle) return false;
 
-    const field = pathField(goalTile, preferred);
-    const here = field.has(tile.key) ? field.get(tile.key) : Infinity;
-    const freeNeighbors = walkableNeighbors(tile).filter((nb) => !nb.unit);
-    if (freeNeighbors.length === 0) return false;
-
-    let cands = freeNeighbors.filter((nb) => {
-      const d = field.has(nb.key) ? field.get(nb.key) : Infinity;
-      return d < here;
-    });
-    if (cands.length === 0) {
-      cands = freeNeighbors.filter((nb) => {
-        if (nb.key === unit.lastTileKey) return false;
-        const d = field.has(nb.key) ? field.get(nb.key) : Infinity;
-        return d <= here + 1 && nb.owner !== unit.team;
-      });
+    let route = findTrafficRoute(tile, unit, goalTile, preferred);
+    if (route.length > 0 && route[0].unit && (unit.blockedCount || 0) >= 1) {
+      // A congested direct route may have a clear alternative toward another enemy.
+      const alternatives = state.tiles
+        .filter((t) => t.unit && !t.obstacle && t.unit.team !== unit.team && t !== goalTile)
+        .sort((a, b) => hexDist(tile, a) - hexDist(tile, b))
+        .slice(0, 2);
+      for (const alt of alternatives) {
+        const altRoute = findTrafficRoute(tile, unit, alt, preferred);
+        if (altRoute.length > 0 && !altRoute[0].unit && altRoute.length <= route.length + 3) {
+          route = altRoute;
+          break;
+        }
+      }
     }
-    if (cands.length === 0) return false;
+    if (route.length === 0) {
+      const oppCit = unit.team === 'player' ? tileAtColRow(E_CIT[0], E_CIT[1]) : tileAtColRow(P_CIT[0], P_CIT[1]);
+      const alternatives = [oppCit].concat(state.tiles.filter((t) => t.unit && t.unit.team !== unit.team).slice(0, 3));
+      for (const alt of alternatives) {
+        if (!alt || alt === goalTile || !alt.unit || alt.unit.team === unit.team) continue;
+        route = findTrafficRoute(tile, unit, alt, preferred);
+        if (route.length > 0) break;
+      }
+    }
+    // Last resort for units enclosed by friendly buildings: leave buildings in
+    // place and march out to the first open hex along an escape route.
+    if (route.length === 0) {
+      const enemies = [goalTile].concat(
+        state.tiles.filter((t) => t.unit && t.unit.team !== unit.team && t !== goalTile)
+          .sort((a, b) => hexDist(tile, a) - hexDist(tile, b)).slice(0, 3)
+      );
+      for (const enemy of enemies) {
+        route = findTrafficRoute(tile, unit, enemy, preferred, true);
+        if (route.length > 0) break;
+      }
+      unit.escapeBlocked = (unit.escapeBlocked || 0) + 1;
+      if (unit.escapeBlocked < 2) return false;
+    }
 
-    cands.sort((a, b) => {
-      const da = field.has(a.key) ? field.get(a.key) : Infinity;
-      const db = field.has(b.key) ? field.get(b.key) : Infinity;
-      if (da !== db) return da - db;
-      const laneA = (a.lane === preferred || a.lane === 'base') ? 0 : 1;
-      const laneB = (b.lane === preferred || b.lane === 'base') ? 0 : 1;
-      if (laneA !== laneB) return laneA - laneB;
-      const expA = a.owner !== unit.team ? 0 : 1;
-      const expB = b.owner !== unit.team ? 0 : 1;
-      return expA - expB;
-    });
+    let dest = route[0];
+    if (dest.unit) {
+      unit.blockedCount = (unit.blockedCount || 0) + 1;
+      if (unit.blockedCount < 2) return false;
 
-    const dest = cands[0];
-    if (dest.obstacle) return false;
-    dest.unit = unit;
+      // Pass through a short queue of friendly mobile units into the next open hex.
+      let passed = false;
+      for (let i = 1; i < Math.min(route.length, 4); i++) {
+        if (!route[i].unit) {
+          dest = route[i];
+          passed = true;
+          break;
+        }
+        if (!canYieldToFriendly(unit, route[i].unit)) break;
+      }
+      if (!passed && !canYieldToFriendly(unit, dest.unit)) {
+        for (let i = 1; i < route.length; i++) {
+          const occupant = route[i].unit;
+          if (!occupant) {
+            dest = route[i];
+            passed = true;
+            break;
+          }
+          if (occupant.team !== unit.team) break;
+          // Prefer reaching an empty hex; the search below handles a full front.
+        }
+        if (!passed) {
+          for (let i = 1; i < route.length; i++) {
+            if (canYieldToFriendly(unit, route[i].unit)) {
+              dest = route[i];
+              break;
+            }
+          }
+        }
+      }
+      if (!passed) {
+        const other = dest.unit;
+        if (!canYieldToFriendly(unit, other)) return false;
+        if (other.moveProgress < 1) return false;
+        moveUnitTo(tile, dest, unit);
+        moveUnitTo(dest, tile, other);
+        other.lastStepTick = state.tickId;
+        unit.blockedCount = 0;
+        return true;
+      }
+    }
+
+    if (!dest || dest.obstacle || dest.unit) return false;
+    moveUnitTo(tile, dest, unit);
     tile.unit = null;
-    unit.lastTileKey = tile.key;
-    unit.moveFromX = tile.x;
-    unit.moveFromY = tile.y;
-    unit.moveProgress = 0;
-    unit.facingAngle = Math.atan2(dest.y - tile.y, dest.x - tile.x);
-    unit.moveTimer = unit.moveCd * (0.92 + Math.random() * 0.16);
-    state.movesCount++;
-    if (unit.id === 'ne_ancient') state.ancientMoves++;
+    unit.blockedCount = 0;
+    unit.escapeBlocked = 0;
 
-    if (dest.lane === 'top' || dest.lane === 'mid' || dest.lane === 'bot') unit.lane = dest.lane;
+    if ((dest.lane === 'top' || dest.lane === 'mid' || dest.lane === 'bot') &&
+        (tile.lane === 'base' || dest.lane === preferred || !unit.lane)) {
+      unit.lane = dest.lane;
+    }
 
     if (dest.owner !== unit.team) {
       flipTileTo(dest, unit.team);
@@ -2616,6 +2821,20 @@
     dom.goldValue.textContent = Math.floor(state.gold).toLocaleString();
     dom.goldRate.textContent = '+' + Math.round(income) + '/s';
 
+    for (const team of ['player', 'enemy']) {
+      const el = document.getElementById(team + '-pop-count');
+      if (!el) continue;
+      const p = getPopulation(team);
+      const extra = Math.max(0, p.pop - p.cap);
+      el.textContent = '👥 ' + p.pop + '/' + p.cap;
+      el.classList.toggle('pop-full', p.pop >= p.cap);
+      const title = '主城 ★' + p.star + ' · 人口上限 ' + p.cap +
+        (p.star < 3 ? '（升级主城后 ' + POP_CAPS[p.star] + '）' : '') +
+        '。主城不占人口，金矿和战斗单位各占 1 人口；不死族骷髅可额外召唤最多 3 个。' +
+        (extra > 0 ? '当前骷髅超编 ' + extra + ' 个。' : '');
+      if (el.title !== title) el.title = title;
+    }
+
     if (dom.btnUltimate && pRace.ultimate) {
       const pct = Math.min(100, Math.floor(state.ultEnergy));
       const ready = pct >= 100 && state.phase === 'playing';
@@ -2753,7 +2972,12 @@
 
     if (tile.owner === 'player' && !tile.unit) {
       if (!trySummonOnTile(tile)) {
-        addFloatingText(tile.x, tile.y - 14, '金币不足', '#fca5a5', 12);
+        const p = getPopulation('player');
+        if (p.pop >= p.cap) {
+          showToast('人口已满 (' + p.pop + '/' + p.cap + ')，请升级主城或升星兵种！', true);
+        } else {
+          addFloatingText(tile.x, tile.y - 14, '金币不足', '#fca5a5', 12);
+        }
       }
     } else if (tile.unit && tile.unit.team === 'player') {
       tryUpgradeTile(tile);
@@ -3019,6 +3243,7 @@
     screenToWorld,
     worldToScreen,
     getNeighbors,
+    getPopulation,
     step: (sec) => {
       const steps = Math.ceil(sec / 0.04);
       for (let i = 0; i < steps; i++) stepGame(0.04);

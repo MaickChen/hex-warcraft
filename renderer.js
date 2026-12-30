@@ -89,6 +89,19 @@
 
   function drawCostBadge(ctx, cx, cy, cost, affordable, r, isFrontline) {
     ctx.save();
+    if (cost === '满员') {
+      const bw = Math.max(30, r * 1.15), bh = Math.max(15, r * 0.53);
+      drawRoundRect(ctx, cx - bw / 2, cy - bh / 2, bw, bh, bh / 2);
+      ctx.fillStyle = 'rgba(30, 36, 48, 0.65)';
+      ctx.fill();
+      ctx.fillStyle = '#d6dbe5';
+      ctx.font = '800 ' + Math.max(9, Math.round(r * 0.36)) + 'px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('满员', cx, cy + 0.5);
+      ctx.restore();
+      return;
+    }
     const bw = Math.max(40, r * 1.42);
     const bh = Math.max(18, r * 0.60);
     const bx = cx - bw / 2;
@@ -643,6 +656,12 @@
         : 'rgba(255, 232, 110, ' + pulse.toFixed(2) + ')';
       ctx.lineWidth = isFrontline ? 2.6 : 2.2;
       ctx.stroke();
+    }
+
+    if (tile.owner === 'player' && !tile.unit && blindCost === '满员') {
+      tracePoly(ctx, pts);
+      ctx.fillStyle = 'rgba(20, 28, 43, 0.30)';
+      ctx.fill();
     }
 
     if (tile.owner === 'player' && !tile.unit && blindCost != null) {
@@ -3125,15 +3144,17 @@
     drawBoardShoreline(ctx, state, isoY);
 
     const emptyBlueCount = state.countEmptyPlayerHexes();
-    const canShowUpgrade = emptyBlueCount <= 5 || state.gold >= 190;
+    const playerPopulation = global.__HEX_GAME__ && global.__HEX_GAME__.getPopulation ? global.__HEX_GAME__.getPopulation('player') : null;
+    const popFull = !!playerPopulation && playerPopulation.pop >= playerPopulation.cap;
+    const canShowUpgrade = popFull || emptyBlueCount <= 5 || state.gold >= 190;
 
     // Draw playable hex tiles (lanes & bases)
     for (const tile of state.sortedTiles) {
       if (tile.obstacle) continue;
       const ownerRaceId = tile.owner === 'player' ? state.playerRaceId : (tile.owner === 'enemy' ? state.enemyRaceId : null);
       const isFront = tile.owner === 'player' && !tile.unit && state.isFrontlineHex(tile);
-      const tileCost = (tile.owner === 'player' && !tile.unit) ? state.getTileSummonCost(tile) : null;
-      const tileAffordable = tileCost != null && state.gold >= tileCost;
+      const tileCost = (tile.owner === 'player' && !tile.unit) ? (popFull ? '满员' : state.getTileSummonCost(tile)) : null;
+      const tileAffordable = !popFull && tileCost != null && state.gold >= tileCost;
       drawHexTile(ctx, tile, state.hexR, t, tileAffordable, tileCost, ownerRaceId, isFront, isoY);
       if (tile.chest && !tile.unit) drawChest(ctx, tile, state.hexR, t);
     }

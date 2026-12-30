@@ -132,6 +132,35 @@ html, body {
   color: #ffe88f;
 }
 
+.faction-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.pop-count {
+  display: inline-block;
+  font-size: 10px;
+  line-height: 13px;
+  padding: 0 3px;
+  border-radius: 5px;
+  color: #fff;
+  background: rgba(12, 27, 52, 0.45);
+}
+.pop-count-bottom {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 2px 4px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 13px;
+  white-space: nowrap;
+}
+.pop-count.pop-full {
+  color: #fff3c4;
+  background: #a83b24;
+  box-shadow: 0 0 0 1px rgba(255, 190, 110, 0.8);
+}
 .hp-track {
   width: 100%;
   height: 7px;
