@@ -2400,22 +2400,21 @@
 
   // Approximate top of each refined model, used to fit shield effects.
   const MODEL_BODY_TOP = {
-    human_mine: -15, human_footman: -23, human_rifleman: -18, human_tower: -47,
-    human_mortar: -20, human_gryphon: -34,
-    orc_mine: -21, orc_grunt: -20, orc_raider: -21, orc_headhunter: -29,
-    orc_totem: -40, orc_catapult: -32,
-    ne_mine: -17, ne_treant: -21, ne_archer: -19, ne_huntress: -19,
-    ne_ancient: -36, ne_glaive: -23,
-    ud_mine: -22, ud_ghoul: -12, ud_fiend: -10, ud_ziggurat: -28,
-    ud_abom: -19, ud_meatwagon: -22, ud_skeleton: -17
+    human_mine: -16, human_footman: -24, human_rifleman: -19, human_tower: -34,
+    human_mortar: -23, human_gryphon: -32,
+    orc_mine: -22, orc_grunt: -21, orc_raider: -24, orc_headhunter: -30,
+    orc_totem: -33, orc_catapult: -33,
+    ne_mine: -20, ne_treant: -23, ne_archer: -21, ne_huntress: -22,
+    ne_ancient: -36, ne_glaive: -25,
+    ud_mine: -19, ud_ghoul: -15, ud_fiend: -15, ud_ziggurat: -29,
+    ud_abom: -22, ud_meatwagon: -23, ud_skeleton: -20
   };
   const CITADEL_BODY_TOP = {
-    human: [-39, -44, -52],
-    orc: [-33, -44, -37],
-    nightelf: [-32, -36, -43],
-    undead: [-32, -39, -49]
+    human: [-26, -34, -39],
+    orc: [-25, -33, -33],
+    nightelf: [-26, -34, -39],
+    undead: [-27, -31, -39]
   };
-
   function drawUnit(ctx, unit, tile, r, time, showUpgradeHint, upgradeCost, pass) {
     const s = Math.max(0.74, r / 30);
     const pop = unit.spawnAnim > 0 ? 1 + Math.sin(unit.spawnAnim * Math.PI) * 0.25 : 1;
@@ -2435,10 +2434,13 @@
     // Keep wide models and their badges inside the canvas near the side edges.
     if (window.HEX_UNIT_MODELS && ctx.canvas) {
       const transform = ctx.getTransform ? ctx.getTransform() : null;
-      const dpr = transform && transform.a > 0 ? transform.a : 1;
-      const canvasW = ctx.canvas.width / dpr;
+      const sx = transform && transform.a > 0 ? transform.a : 1;
+      const left = transform ? -transform.e / sx : 0;
+      const right = left + ctx.canvas.width / sx;
       const margin = (unit.isCitadel ? 31 : 27) * s * pop;
-      if (canvasW > margin * 2) drawX = Math.max(margin, Math.min(canvasW - margin, drawX));
+      // While zoomed, only nudge units whose center is still on screen.
+      const centerVisible = right - left <= 0 || drawX >= left && drawX <= right;
+      if (right - left > margin * 2 && centerVisible) drawX = Math.max(left + margin, Math.min(right - margin, drawX));
     }
 
     ctx.save();
@@ -2619,7 +2621,13 @@
         let top = unit.isCitadel
           ? (CITADEL_BODY_TOP[unit.raceId] || CITADEL_BODY_TOP.human)[tier - 1]
           : (MODEL_BODY_TOP[unit.sprite] === undefined ? -23 : MODEL_BODY_TOP[unit.sprite]);
-        if (tier === 3) {
+        if (window.HEX_UNIT_MODELS.version === '2.0.0') {
+          // The new models show upgrades through armor instead of floating crowns.
+          if (!unit.isCitadel && tier === 3) {
+            const upgradedTop = { human_footman: -25, human_gryphon: -33, orc_grunt: -24, ud_skeleton: -23 };
+            top = upgradedTop[unit.sprite] ?? top;
+          }
+        } else if (tier === 3) {
           const tall = ['human_gryphon', 'ne_ancient', 'orc_totem', 'human_tower'].includes(unit.sprite);
           const crown = unit.isCitadel ? -60 : (tall ? -42 : (unit.sprite === 'orc_headhunter' ? -36 : -32));
           top = Math.min(top, crown - (unit.isCitadel ? 6 : 5.5));

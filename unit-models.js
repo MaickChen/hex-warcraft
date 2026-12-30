@@ -1,2140 +1,1107 @@
 (function (global) {
   'use strict';
 
-  // =====================================================================
-  // 艾泽拉斯·六边战 · 2D 卡通斜视角兵种 / 主城模型库
-  // 纯 Canvas 2D 矢量绘制，零外部依赖，不使用 shadowBlur。
-  // 坐标系：与 renderer.js 的 drawRaceUnitSprite / drawCitadelSprite 一致，
-  // 在当前 ctx 原点 (0,0) 绘制；y 向下为正，脚底约 y=+8。
-  // =====================================================================
+  // Local artwork faces right. The renderer owns tile position, hop arc and badges.
+  const ink = '#1a1412', white = '#fffbe4', mint = '#73ffcc', ice = '#93faff';
+  const sin = Math.sin, cos = Math.cos, tau = 2 * Math.PI;
+  const paths = new Map();
+  const unitIds = [
+    'human_mine', 'human_footman', 'human_rifleman', 'human_tower', 'human_mortar', 'human_gryphon',
+    'orc_mine', 'orc_grunt', 'orc_raider', 'orc_headhunter', 'orc_totem', 'orc_catapult',
+    'ne_mine', 'ne_treant', 'ne_archer', 'ne_huntress', 'ne_ancient', 'ne_glaive',
+    'ud_mine', 'ud_ghoul', 'ud_fiend', 'ud_ziggurat', 'ud_abom', 'ud_meatwagon', 'ud_skeleton'
+  ];
+  const citadelIds = ['human', 'orc', 'nightelf', 'undead'];
+  const painters = new WeakMap();
 
-  const INK = '#1a1412';
-  const TAU = Math.PI * 2;
-
-  // ---------------------------------------------------------------- utils
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function pick(o, keys, dflt) {
-    if (!o) return dflt;
-    for (let i = 0; i < keys.length; i++) {
-      const v = o[keys[i]];
-      if (v !== undefined && v !== null) return v;
+  function painter(c) {
+    // Paths are static, including articulated parts. Only their transforms change.
+    function path(data, fill, w = 1.25, edge = ink) {
+      let p = paths.get(data);
+      if (!p) { p = new Path2D(data); paths.set(data, p); }
+      if (fill) { c.fillStyle = fill; c.fill(p); }
+      if (w) { c.strokeStyle = edge; c.lineWidth = w; c.stroke(p); }
     }
-    return dflt;
-  }
-
-  function teamPal(team) {
-    const enemy = team === 'enemy' || team === 'red' || team === 1 || team === '1';
-    return enemy
-      ? { enemy: true, main: '#dc2626', light: '#f87171', dark: '#7f1d1d', trim: '#d4a017', trimLight: '#fcd34d', cloth: '#b91c1c' }
-      : { enemy: false, main: '#2563eb', light: '#60a5fa', dark: '#1e3a8a', trim: '#facc15', trimLight: '#fef08a', cloth: '#1d4ed8' };
-  }
-
-  function begin(ctx) {
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.6;
-  }
-
-  function paint(ctx, fill, stroke, lw) {
-    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-    if (stroke !== false && stroke !== null) {
-      ctx.strokeStyle = stroke || INK;
-      ctx.lineWidth = lw == null ? 1.6 : lw;
-      ctx.stroke();
+    function tint(data, color) { path(data, color, 0); }
+    function line(data, color = ink, w = 0.8) { path(data, null, w, color); }
+    function oval(x, y, rx, ry, fill, w = 0, edge = ink, angle = 0) {
+      c.beginPath();
+      c.ellipse(x, y, rx, ry, angle, 0, tau);
+      if (fill) { c.fillStyle = fill; c.fill(); }
+      if (w) { c.lineWidth = w; c.strokeStyle = edge; c.stroke(); }
     }
-  }
-
-  function ell(ctx, x, y, rx, ry, fill, stroke, lw, rot) {
-    ctx.beginPath();
-    ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot || 0, 0, TAU);
-    paint(ctx, fill, stroke, lw);
-  }
-  function circ(ctx, x, y, r, fill, stroke, lw) { ell(ctx, x, y, r, r, fill, stroke, lw); }
-
-  function rr(ctx, x, y, w, h, r, fill, stroke, lw) {
-    r = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-    paint(ctx, fill, stroke, lw);
-  }
-
-  function poly(ctx, pts, fill, stroke, lw) {
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.closePath();
-    paint(ctx, fill, stroke, lw);
-  }
-
-  function shape(ctx, build, fill, stroke, lw) {
-    ctx.beginPath();
-    build(ctx);
-    paint(ctx, fill, stroke, lw);
-  }
-
-  function line(ctx, x1, y1, x2, y2, color, lw) {
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.strokeStyle = color || INK;
-    ctx.lineWidth = lw == null ? 1.6 : lw;
-    ctx.stroke();
-  }
-
-  function curve(ctx, x1, y1, cx, cy, x2, y2, color, lw) {
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.quadraticCurveTo(cx, cy, x2, y2);
-    ctx.strokeStyle = color || INK;
-    ctx.lineWidth = lw == null ? 1.6 : lw;
-    ctx.stroke();
-  }
-
-  // soft glow made of translucent discs (no shadowBlur)
-  function glow(ctx, x, y, r, color, alpha) {
-    ctx.save();
-    ctx.globalAlpha = alpha == null ? 0.28 : alpha;
-    circ(ctx, x, y, r, color, false);
-    ctx.globalAlpha = (alpha == null ? 0.28 : alpha) * 1.4;
-    circ(ctx, x, y, r * 0.55, color, false);
-    ctx.restore();
-  }
-
-  function star4(ctx, x, y, r, fill, stroke) {
-    const k = r * 0.32;
-    poly(ctx, [[x, y - r], [x + k, y - k], [x + r, y], [x + k, y + k], [x, y + r], [x - k, y + k], [x - r, y], [x - k, y - k]], fill, stroke, 0.9);
-  }
-
-  function star5(ctx, x, y, r, fill, stroke) {
-    const pts = [];
-    for (let i = 0; i < 10; i++) {
-      const a = -Math.PI / 2 + i * Math.PI / 5;
-      const rr2 = i % 2 === 0 ? r : r * 0.45;
-      pts.push([x + Math.cos(a) * rr2, y + Math.sin(a) * rr2]);
+    function at(x, y, s, angle, fn, sy = s) {
+      c.save(); c.translate(x, y);
+      if (angle) c.rotate(angle);
+      c.scale(s, sy); fn(); c.restore();
     }
-    poly(ctx, pts, fill, stroke, 0.9);
-  }
+    function pair(x, y, s, fn) {
+      at(-x, y, s, 0, fn); at(x, y, -s, 0, fn, s);
+    }
+    function grad(top, bottom, ...colors) {
+      const g = c.createLinearGradient(-3, top, 2, bottom);
+      colors.forEach((v, i) => g.addColorStop(i / (colors.length - 1), v));
+      return g;
+    }
+    const silver = grad(-6, 6, '#ffffff', '#b2d5ef', '#58759c', '#27324d');
+    const iron = grad(-6, 5, '#8495af', '#444658', '#212035');
+    const brass = grad(-6, 5, '#fff9b5', '#ffcf4b', '#c26919', '#692e1e');
+    const wood = grad(-7, 6, '#f6af58', '#a4562c', '#522128');
+    const bone = grad(-5, 6, '#ffffeb', '#ecdcad', '#84624e');
+    const purple = grad(-8, 5, '#af93ff', '#6336a5', '#251848');
+    const obsidian = grad(-10, 7, '#736490', '#352951', '#151627');
+    const green = grad(-6, 5, '#c5f054', '#68ae35', '#216139');
+    const dead = grad(-7, 6, '#dcf0af', '#8fb895', '#466165');
+    const skin = grad(-5, 4, '#ffdb93', '#ef9257', '#ac462c');
+    const elf = grad(-6, 4, '#f3c5ff', '#b17ee4', '#663b95');
+    const blue = grad(-9, 6, '#78e2ff', '#136af2', '#112370');
+    const red = grad(-9, 6, '#ff9b76', '#ed2339', '#770d33');
+    const crimson = grad(-23, -9, '#ff7350', '#d72131', '#85152f', '#52142a');
+    const highBlue = grad(-19, -5, '#75deff', '#1673eb', '#183880');
+    const highRed = grad(-19, -5, '#ff8b5e', '#ed2935', '#800d34');
+    const stoneWall = grad(1, 18, '#ece8d6', '#b7becc', '#697688');
+    const bronze = grad(-6, 6, '#ffe98a', '#d69232', '#723016');
+    let cloth, highCloth, light, dark, gold, trim, magic, time, hit, phase, veteran, elite, rank, pulse;
 
-  // crescent moon, opening to the right
-  function crescent(ctx, x, y, r, fill, stroke) {
-    shape(ctx, (c) => {
-      c.arc(x, y, r, Math.PI * 0.42, Math.PI * 1.58, false);
-      c.arc(x + r * 0.42, y, r * 0.78, Math.PI * 1.5, Math.PI * 0.5, true);
-      c.closePath();
-    }, fill, stroke, 1.2);
-  }
+    function glow(x, y, r, color) {
+      oval(x, y, r, r, color + '26');
+      oval(x, y, r * .66, r * .66, color + '42');
+      oval(x, y, r * .32, r * .32, color + '83');
+    }
+    function glint(x, y, r, color = white) {
+      at(x, y, r, 0, () => tint('M0 -1 Q0 0 .8 0 Q0 0 0 1 Q0 0 -.8 0 Q0 0 0 -1', color));
+    }
+    function charge(x, y, color = magic, power = hit) {
+      const k = (elite ? .78 : veteran ? .36 : 0) + power;
+      if (!k) return;
+      glow(x, y, 4.7 * k, color);
+      glint(x, y, 2.6 * k);
+    }
+    function gem(x, y, s, color = magic) {
+      at(x, y, s, 0, () => {
+        path('M0 -3 L2.3 0 0 3 -2.3 0Z', gold, .65);
+        tint('M0 -2 L1.45 0 0 2 -1.45 0Z', color);
+        tint('M0 -2 L0 0 -1.45 0Z', white);
+      });
+    }
+    function arc(x, y, k, a, color = ice) {
+      at(x, y, k, a, () => {
+        const bolt = 'M0 0 L4 -3 3.5 -.6 8 -2 6 0 12 -1';
+        line(bolt, color + '66', 2.6); line(bolt, color, 1.25); line(bolt, '#fff', .48);
+      });
+    }
+    function fire(x, y, s, color = '#ff691d') {
+      at(x, y, s, .08 * pulse, () => {
+        glow(0, -3, 6, color);
+        path('M-3 0 Q-5 -2 -2 -6 L-2 -3 Q1 -6 0 -10 Q4 -7 3 -4 L4 -5 Q5 1 0 1Z', color, .65, '#762327');
+        tint('M-2 0 Q-3 -2 1 -6 Q1 -3 2 -4 Q4 1 0 1Z', '#ffda37');
+        tint('M-1 0 L.5 -3 1.5 0Z', white);
+      }, s * (1 + .1 * sin(time * 12)));
+    }
+    function flash(x, y, s, a) {
+      if (hit < .05) return;
+      at(x, y, s * hit, a, () => {
+        glow(2, 0, 7, '#ffb315');
+        path('M0 -1 L4 -5 3 -2 10 -2 7 0 12 2 5 2 6 5 0 1Z', '#ffbd20', .7, '#e75317');
+        tint('M0 -1 L4 -2 3 -.5 8 1 0 1Z', white);
+      });
+    }
+    function flag(x, y, s, h = 10) {
+      at(x, y, s, 0, () => {
+        c.fillStyle = ink; c.fillRect(-.8, -1, 1.7, h + 1);
+        c.fillStyle = '#efad4d'; c.fillRect(-.4, 0, .55, h);
+        at(0, 0, 1, .07 * pulse, () => {
+          path('M0 0 C-4 -3 -7 2 -12 0 L-9 3 -11 6 Q-7 7 -5 5 Q-3 4 0 5Z', cloth, 1);
+          line('M-1 .2 Q-3 -1 -6 1 L-6 4', light);
+          if (veteran) line('M-1 4 Q-3 3 -6 5 L-9 5.6', trim);
+        });
+        oval(0, -1, 1.25, 1.25, trim, .7);
+      });
+    }
+    function cape(x, y, s, angle = 0) {
+      at(x, y, s, angle, () => {
+        path('M3 -1 Q-7 -4 -10 5 Q-13 12 -19 12 C-14 18 -6 13 0 16 L4 5Z', cloth);
+        tint('M0 0 Q-7 1 -8 7 L-15 13 Q-10 13 -6 10 L-6 14 0 13', dark);
+        line('M-2 0 Q-8 0 -10 7', light, 1.2);
+        if (veteran) line('M-16 12.7 Q-13 15 -8 13 L-7 12 -6 13 0 14', trim, 1.1);
+      });
+    }
+    function fist(x, y, s, color = wood) {
+      at(x, y, s, 0, () => {
+        path('M-3 -1 L-1 -3 2 -2.7 Q4 -1 2 2 L-1 2.6 -3 1Z', color, 1);
+        line('M-1 -2 L-1 -.5 M1 -2 L1 -.6 M-3 0 L0 0', '#341c25', .6);
+        line('M-2 -1.7 L-1 -2 1 -2', '#fff4bf99');
+      });
+    }
+    function shoe(x, y, s, angle = 0, color = iron) {
+      at(x, y, s, angle, () => {
+        path('M-3 -5 L2 -5 2 -2 Q6 -1 5 1 Q1 3 -3 2Z', color);
+        line('M-2 1 L2 .8 4 0', '#171526', 1);
+        line('M-2 -4 L1 -4 M2 -1 L3 -.6', veteran ? trim : '#d9cdaf');
+      });
+    }
+    function plate(x, y, s, a, spiked = false) {
+      at(x, y, s * (veteran ? 1.18 : 1), a, () => {
+        if (spiked || elite) {
+          path('M-4 0 L-9 -7 -2 -3 -2 -9 2 -3 6 -5 4 1Z', elite ? gold : bone, 1);
+        }
+        path('M-6 2 Q-6 -5 0 -5 Q5 -5 6 1 L1 4Z', veteran ? gold : iron);
+        path('M-5 0 Q-4 -4 0 -4 Q4 -4 5 0 L1 2Z', spiked ? iron : cloth, .7);
+        line('M-4 -1 Q-3 -4 1 -3.5', spiked ? '#b1b9cd' : light, .9);
+        oval(-3.8, .3, .52, .52, trim);
+        oval(3.7, .3, .52, .52, trim);
+        if (veteran) gem(1, 0, .78);
+      });
+    }
+    function plume(x, y, s, a = 0, color = cloth) {
+      at(x, y, s, a, () => {
+        path('M1 1 C0 -5 -7 -7 -13 -2 Q-10 -2 -8 0 L-11 1 Q-5 4 -3 1 L0 3Z', color, 1);
+        line('M0 0 Q-4 -5 -10 -2', '#ffffff86', .9);
+        if (elite) {
+          path('M-1 -1 Q-3 -8 -11 -7 Q-10 -4 -7 -4 L-8 -3 Q-4 -4 -1 0', gold, .7);
+          line('M-2 -2 L-8 -6', white);
+        }
+      });
+    }
 
-  function shadow(ctx, x, y, rx, ry, a) {
-    ctx.save();
-    ctx.globalAlpha = a == null ? 0.28 : a;
-    ell(ctx, x, y, rx, ry, '#1a1412', false);
-    ctx.restore();
-  }
+    // Kingdom infantry and powder weapons.
+    function footman() {
+      cape(-4, -14, .84, .32);
+      shoe(4, 5, 1.1, -.16); shoe(-5, 7, 1, .16, iron);
+      path('M-7 -10 L4 -11 8 1 1 5 -8 2Z', cloth);
+      path('M-6 -8 L6 -9 5 -2 0 1 -5 -2Z', silver);
+      line('M-4 0 L1 2 6 0', trim, 1.6);
+      plate(7, -7, .81, .14);
+      at(10 - hit, -3, 1 - hit * .24, .24 + hit * 1.4, () => {
+        path('M-1 3 L-1 -4 1 -4 1 4Z', wood);
+        path('M-2.3 -4 L-2.1 -15 0 -20 2.3 -15 2.3 -4Z', silver);
+        tint('M-1.8 -4 L-1.5 -15 0 -19 0 -4Z', '#f2ffff');
+        line('M0 -5 L0 -15', veteran ? magic : '#7a92ad', .75);
+        path('M-5 -5 L0 -4 5 -5 4 -2 0 -1 -4 -2Z', gold, .95);
+        gem(0, -3, .71); charge(0, -15, ice, hit * .45);
+      });
+      fist(10 - hit, -3, 1, silver);
+      at(0, -13, 1, -.1, () => {
+        plume(-1, -6, .92);
+        path('M-7 2 Q-9 -7 -1 -8 Q6 -9 8 -2 L7 5 3 8 -5 6Z', silver, 1.45);
+        tint('M-6 1 L-2 -1 0 6 -5 5Z', '#425578');
+        path('M-4 -1 L8 -2 7 3 3 5 -2 3Z', '#191627', .7);
+        tint('M-2 0 L2 1 1 2 -1 2Z M5 .5 L7 -.7 6.5 1 5 2Z', ice);
+        path('M-7 -1 Q-2 -3 1 -3 L0 -7 3 -7 4 -3 8 -3 9 -1 5 -.4 4 5 2 4 1 0 -7 1Z', veteran ? gold : silver, .8);
+        line('M-5 -4 Q-4 -6 -2 -6 M-5 2 L-4 4', '#fff');
+        if (elite) gem(2, -3, .8);
+      });
+      plate(-7, -6, .96, -.32);
+      at(-9 + 1.7 * hit, 0, 1, -.16 - hit * .2, () => {
+        path('M-7 -7 L0 -9 7 -7 7 4 0 9 -7 5Z', gold, 1.5);
+        path('M-5.5 -6 L0 -7.5 5.5 -6 5.4 3 0 7 -5.6 4Z', cloth, .8);
+        tint('M0 -7 L5 -5.5 5 3 0 6Z', '#0b12394d');
+        path('M-4 -4 L-2 -3 0 -5 2 -3 4 -4 3 -1 4 1 2 1 2 3 0 5 -2 3 -2 1 -4 1 -3 -1Z', gold, .6);
+        tint('M-2.5 -2 L-.4 -1 -1 0Z M2.5 -2 L.4 -1 1 0Z M-1 1 L1 1 0 2Z', ink);
+        tint('M-1.5 -.4 L0 -1 1.5 -.4 1 1 0 .5 -1 1Z M-1 2 L0 2.4 1 2 0 3Z', '#fff69a');
+        line('M-6 -5 L-6 3 M-4 -7 L0 -8 3 -7', white, .7);
+      });
+    }
+    function dwarf(x, y, s, helmet = false) {
+      at(x, y, s, -.08, () => {
+        path('M-7 -1 Q-5 -7 4 -5 Q9 -4 7 3 L6 9 4 7 2 12 -1 10 -3 12 -6 7 -8 8Z',
+          grad(0, 11, '#ffbb45', '#be481f', '#651e21'));
+        line('M-5 3 Q-5 6 -3 8 M0 5 L0 9 M5 4 L4 6', '#ffab43', 1);
+        path('M-7 -1 Q-7 -7 0 -7 Q6 -8 7 -1 L5 3 -3 3Z', skin, .9);
+        path('M-8 -1 Q-9 -10 -1 -10 Q6 -11 7 -3 L9 -2 8 0 Q1 -2 -8 1Z', helmet ? iron : cloth);
+        line('M-6 -5 Q-4 -9 0 -8 M-7 -2 L6 -4', helmet ? '#c0d3df' : light, 1.1);
+        for (const i of [-2, 4]) {
+          oval(i, -2.6, 3, 2.8, gold, 1);
+          oval(i, -2.6, 2, 1.9, '#1d3f59', .4);
+          oval(i - .6, -3.2, .8, .65, ice);
+          oval(i + .5, .9, .73, 1.1, ink);
+        }
+        path('M1 2 Q-4 1 -7 5 Q-3 6 1 4 Q5 6 8 4 Q5 1 1 2Z', '#ffb24e', .8);
+        oval(1.6, 2, 2.2, 1.65, '#ff9767', .7);
+        if (elite) gem(-.2, -7, .86);
+      });
+    }
+    function rifleman() {
+      shoe(-9, 6, .98); shoe(2, 6, 1.1);
+      path('M-14 2 Q-16 -9 -6 -12 Q2 -12 6 2 L-1 6 -12 5Z', cloth);
+      cape(-6, -7, .6, .06);
+      dwarf(-6, -9.2, .92);
+      path('M-12 -6 Q-11 -1 -8 0 L-8 -2 -6 1 -4 -4 -5 -5Z', '#c35a21', .7);
+      line('M-11 -5 L-9 -2 M-7 -4 L-6 -2', '#ffbb57');
+      plate(-12, -4, .82, -.5);
+      path('M-10 -6 Q-9 -4 -6 -5 L-4 -2 -5 2 -7 0 -8 2 -10 -1Z', '#ce5e21', .68);
+      line('M-9 -4 L-8 -1 M-7 -4 L-6 -1', '#ffb53e', .95);
+      at(-3 - hit * 2, .5, 1, -.25 - hit * .18, () => {
+        path('M-9 -2 L1 -2 15 -1 15 1 5 2 Q2 5 -2 2 L-8 4Z', wood);
+        path('M2 -4 L22 -4 22 -.5 2 -.5Z', iron, 1.05);
+        line('M3 -3 L21 -3', '#d2edff', 1);
+        path('M0 -2 L-1 -6 1 -6 3 -4 2 -1 M6 -4 L8 -4 8 0 6 0Z M20 -5 L24 -5 24 .5 20 .5Z', gold, .9);
+        oval(24, -2.2, .95, 2.6, ink, .7, trim);
+        line('M3 1 Q3 5 6 2', trim);
+        fist(-3, .5, .91, skin); fist(11, 1, .93, skin);
+        charge(21, -3, '#ffb536', 0); flash(24, -2, .78, 0);
+      });
+    }
+    function wheel(x, y, s, rim = iron, spike = false) {
+      at(x, y, s * .87, -.21, () => {
+        if (spike) for (let i = 0; i < 8; i++) at(0, 0, 1, i * tau / 8, () => path('M-1 -5 L0 -8 1 -5Z', bone, .75));
+        oval(0, 0, 6, 6, rim, 1.35); oval(0, 0, 4.4, 4.4, '#36202b', .7, veteran ? trim : '#c3834b');
+        line('M0 -4 L0 4 M-3.5 -2 L3.5 2 M-3.5 2 L3.5 -2', '#ca8044', 1.3);
+        oval(0, 0, 2.1, 2.1, gold, .85); oval(-.5, -.5, .7, .7, white);
+        line('M-5 -2 Q-4 -5 -1 -5.4', '#ffffffae', .68);
+      }, s);
+    }
+    function mortar() {
+      wheel(11, 1, .85);
+      path('M-16 -1 L-14 -11 -6 -11 1 -4 14 -5 15 1 -10 5Z', cloth);
+      dwarf(-12, -9, .65); dwarf(1, -13, .66, true);
+      at(1 - 2 * hit, -2 + hit, 1, -.78 - hit * .18, () => {
+        path('M-4 -6 Q-10 0 -4 6 L14 7 14 -7Z', grad(-7, 7, '#ed9a2a', '#fff29e', '#d38125', '#62272a'));
+        path('M-3 -6 L0 -6 0 6 -3 6Z M9 -7 L12 -7 12 7 9 7Z', iron, .85);
+        line('M1 -4 L8 -4', white, 1.3);
+        oval(14, 0, 4.6, 7.6, gold, 1.3);
+        oval(14.7, 0, 3, 5.6, '#281422', 1, '#8a401a');
+        gem(4, 0, 1, dark); charge(14, 0, '#ff9229', hit * .4); flash(16, 0, 1, 0);
+      });
+      path('M-13 0 L-6 -2 6 -1 13 -3 14 2 3 5 -13 4Z', wood);
+      line('M-9 1 L2 2 11 0', '#ffc77c');
+      wheel(-9, 4, .87); wheel(6, 3, 1.12, veteran ? gold : iron);
+      fist(-11, -3, .75, skin);
+      if (elite) gem(-2, 2, 1.05, light);
+    }
 
-  // ------------------------------------------------ star base / aura
-  function drawStarBase(ctx, star, P, time, big) {
-    const rx = big ? 23 : 15.5;
-    const ry = big ? 8.6 : 5.8;
-    const y = big ? 11 : 8.6;
-    if (star >= 3) {
-      const pulse = 0.5 + 0.5 * Math.sin(time * 3.6);
-      ctx.save();
-      ctx.globalAlpha = 0.22 + pulse * 0.12;
-      ell(ctx, 0, y, rx + 5, ry + 2.6, '#fde047', false);
-      ctx.restore();
-      ell(ctx, 0, y, rx + 3.2, ry + 1.8, 'rgba(250,204,21,0.20)', '#f59e0b', 2.2);
-      ell(ctx, 0, y, rx + 0.6, ry + 0.4, null, P.light, 1.5);
-      // orbiting star motes on the ground ring
-      for (let i = 0; i < 4; i++) {
-        const a = time * 1.5 + i * Math.PI / 2;
-        const sx = Math.cos(a) * (rx + 3.4);
-        const sy = y + Math.sin(a) * (ry + 1.9);
-        if (Math.sin(a) < -0.2) continue; // hide motes passing behind
-        star4(ctx, sx, sy, 2.1 + pulse * 0.5, '#fff7c2', '#b45309');
+    function gryphon() {
+      const flap = sin(time * 8) * .35;
+      function wing() {
+        path('M0 2 C-8 1 -14 -2 -18 -16 Q-11 -11 -6 -12 Q0 -11 2 -3Z', silver);
+        path('M1 0 Q-6 5 -15 -3 L-10 -3 Q-16 -5 -18 -10 L-12 -8 Q-17 -12 -18 -16 Q-8 -9 -1 -10Z', bone);
+        tint('M-15 -13 Q-9 -9 -3 -10 L-1 -6 Q-10 -8 -15 -13 M-14 -7 L-4 -4 -7 -4Z', white);
+        path('M2 1 Q-4 1 -9 -5 L-5 -4 -9 -9 Q-3 -12 2 -7Z', cloth, .95);
+        line('M-8 -8 Q-3 -10 0 -6', trim, 1.15);
       }
-    } else if (star === 2) {
-      ell(ctx, 0, y, rx + 1.6, ry + 1.0, 'rgba(250,204,21,0.14)', '#facc15', 2.0);
-      ell(ctx, 0, y, rx - 1.4, ry - 0.8, null, P.main, 1.3);
-    } else {
-      ell(ctx, 0, y, rx, ry, null, P.enemy ? 'rgba(248,113,113,0.85)' : 'rgba(96,165,250,0.9)', 1.5);
+      at(2, -10, -.94, -flap, wing, 1.07);
+      path('M-7 -8 Q-14 -5 -19 -9 Q-17 -3 -12 -3 L-17 0 Q-10 2 -5 -3Z', wood);
+      path('M-12 -6 Q-12 -14 1 -13 L10 -11 9 -3 -2 0 -6 -1 -11 3 -14 1 -10 -3Z', wood);
+      if (elite) plume(-3, -25, .81);
+      dwarf(-2, -19, .67); plate(-5, -13, .65, -.4);
+      at(4, -16, .85, .42 + hit, () => {
+        path('M-1 2 L-1 -13 1 -13 1 2Z', wood);
+        path('M-6 -15 L5 -15 6 -9 -6 -9Z', silver);
+        path('M-6 -16 L-4 -16 -4 -8 -6 -8Z M4 -16 L6 -16 6 -8 4 -8Z', gold, .85);
+        gem(0, -12, 1); arc(4, -12, .66 + hit * .55, .28 + .25 * pulse);
+        glow(0, -12, 4 + hit * 4, '#40baff');
+      });
+      fist(5, -16, .72);
+      at(-4, -7, .95, flap, wing, 1.12);
+      path('M2 -6 L4 -16 9 -14 16 -15 14 -12 18 -10 14 -6 11 -2 10 -4 6 -1 6 -4 2 -3Z', bone);
+      tint('M4 -14 L10 -12 14 -13 12 -10 9 -9 6 -6 7 -10Z', white);
+      path('M13 -10 Q22 -11 19 -4 Q17 -8 13 -6 L11 -8Z', '#ffbd28', 1);
+      line('M8 -12 L13 -10', ink, 1.38);
+      oval(11, -9.8, 1.3, 1.25, '#ffbf2b', .54);
+      oval(11.4, -9.9, .71, .93, ink); oval(11, -10.2, .35, .35, white);
+      line('M6 -7 L5 -5 8 -6 M-9 -5 L-5 -3', '#9c6337');
+      path('M5 -3 L9 -4 10 0 14 0 15 3 12 2 11 4 9 2 6 2Z', gold, .95);
+      gem(4, -6, .86);
     }
-  }
 
-  function drawStarCrown(ctx, star, time, y, big) {
-    if (star < 3) return;
-    const bob = Math.sin(time * 3.2) * 1.1;
-    const cy = y + bob;
-    const w = big ? 1.15 : 1;
-    // floating halo ring
-    ctx.save();
-    ctx.globalAlpha = 0.85;
-    ell(ctx, 0, cy + 3.2 * w, 7.5 * w, 2.3 * w, null, '#fde047', 1.4);
-    ctx.restore();
-    poly(ctx, [
-      [-6 * w, cy + 2.5 * w], [-7 * w, cy - 2.6 * w], [-3 * w, cy + 0.2 * w],
-      [0, cy - 4.2 * w], [3 * w, cy + 0.2 * w], [7 * w, cy - 2.6 * w], [6 * w, cy + 2.5 * w]
-    ], '#facc15', INK, 1.2);
-    circ(ctx, 0, cy - 0.2 * w, 1.1 * w, '#ef4444', false);
-    // side rune sparks
-    const a = time * 2.2;
-    star4(ctx, Math.cos(a) * 11 * w, cy + 1 + Math.sin(a) * 2, 1.8, '#fef9c3', false);
-    star4(ctx, Math.cos(a + Math.PI) * 11 * w, cy + 1 + Math.sin(a + Math.PI) * 2, 1.8, '#fef9c3', false);
-  }
-
-  function drawStar2Glint(ctx, star, time, x, y) {
-    if (star !== 2) return;
-    const p = 0.6 + 0.4 * Math.sin(time * 5);
-    ctx.save();
-    ctx.globalAlpha = p;
-    star4(ctx, x, y, 2.2, '#fef08a', false);
-    ctx.restore();
-  }
-
-  // ------------------------------------------------ shared character bits
-  function cape(ctx, P, x, top, w, h, sway) {
-    sway = sway || 0;
-    shape(ctx, (c) => {
-      c.moveTo(x - w * 0.45, top);
-      c.quadraticCurveTo(x - w * 0.9 + sway, top + h * 0.6, x - w + sway * 1.4, top + h);
-      c.lineTo(x + w * 0.75 + sway * 1.2, top + h - 1);
-      c.quadraticCurveTo(x + w * 0.7, top + h * 0.5, x + w * 0.4, top);
-      c.closePath();
-    }, P.cloth, INK, 1.5);
-    // fold highlight
-    curve(ctx, x - w * 0.35, top + 2, x - w * 0.55 + sway, top + h * 0.55, x - w * 0.6 + sway, top + h - 2, P.light, 1.1);
-  }
-
-  function eyes(ctx, x, y, gap, r, iris) {
-    circ(ctx, x - gap, y, r, '#fffdf7', INK, 0.9);
-    circ(ctx, x + gap, y, r, '#fffdf7', INK, 0.9);
-    circ(ctx, x - gap + 0.4, y + 0.2, r * 0.5, iris || INK, false);
-    circ(ctx, x + gap + 0.4, y + 0.2, r * 0.5, iris || INK, false);
-  }
-
-  function glowEyes(ctx, x, y, gap, r, color) {
-    glow(ctx, x - gap, y, r * 2.1, color, 0.35);
-    glow(ctx, x + gap, y, r * 2.1, color, 0.35);
-    ell(ctx, x - gap, y, r * 1.2, r * 0.8, color, INK, 0.8);
-    ell(ctx, x + gap, y, r * 1.2, r * 0.8, color, INK, 0.8);
-  }
-
-  function boots(ctx, x1, x2, y, color, w) {
-    w = w || 4.2;
-    rr(ctx, x1 - w / 2, y - 3, w, 4.2, 1.4, color, INK, 1.3);
-    rr(ctx, x2 - w / 2, y - 3, w + 0.6, 4.2, 1.4, color, INK, 1.3);
-  }
-
-  function wheel(ctx, x, y, r, rim, hub) {
-    circ(ctx, x, y, r, rim || '#78350f', INK, 1.5);
-    circ(ctx, x, y, r * 0.62, '#a16207', INK, 1.0);
-    line(ctx, x - r * 0.55, y, x + r * 0.55, y, INK, 0.9);
-    line(ctx, x, y - r * 0.55, x, y + r * 0.55, INK, 0.9);
-    circ(ctx, x, y, r * 0.22, hub || '#e7e5e4', INK, 0.9);
-  }
-
-  function goldOre(ctx, x, y, s) {
-    poly(ctx, [[x - 3 * s, y + 1 * s], [x - 1.6 * s, y - 2.6 * s], [x + 1.8 * s, y - 3 * s], [x + 3.2 * s, y], [x + 1.4 * s, y + 2.2 * s], [x - 1.8 * s, y + 2 * s]], '#facc15', '#92400e', 1.0);
-    poly(ctx, [[x - 1.2 * s, y - 1.8 * s], [x + 1.2 * s, y - 2.2 * s], [x + 0.4 * s, y - 0.4 * s]], '#fef9c3', false);
-  }
-
-  function flag(ctx, x, y, dir, P, time, len, col) {
-    const wave = Math.sin(time * 5.2 + x) * 1.6;
-    line(ctx, x, y, x, y - 12, '#78350f', 1.5);
-    shape(ctx, (c) => {
-      c.moveTo(x, y - 12);
-      c.quadraticCurveTo(x + dir * len * 0.5, y - 12.5 + wave, x + dir * len, y - 10 + wave * 0.6);
-      c.lineTo(x + dir * len * 0.85, y - 7.6 + wave * 0.4);
-      c.quadraticCurveTo(x + dir * len * 0.4, y - 8.4 + wave * 0.5, x, y - 7);
-      c.closePath();
-    }, col || P.main, INK, 1.2);
-  }
-
-  function muzzleFlash(ctx, x, y, s, swing) {
-    if (swing <= 0.15) return;
-    ctx.save();
-    ctx.globalAlpha = clamp(swing * 1.3, 0, 1);
-    glow(ctx, x, y, 7 * s, '#fde047', 0.45);
-    star4(ctx, x, y, 6.5 * s, '#fef08a', '#f97316');
-    star4(ctx, x + 3 * s, y - 1, 3.2 * s, '#fff7ed', false);
-    ctx.restore();
-  }
-
-  // pickaxe swing helper: returns angle
-  function pickSwing(t, atk) {
-    return Math.sin(t * 5.5) * 0.55 - 0.35 - atk * 0.6;
-  }
-
-  function drawPick(ctx, x, y, ang, len) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    line(ctx, 0, 0, 0, -len, '#78350f', 2.0);
-    shape(ctx, (c) => {
-      c.moveTo(-5.2, -len + 1.2);
-      c.quadraticCurveTo(0, -len - 2.6, 5.2, -len + 1.2);
-      c.lineTo(4.2, -len + 2.6);
-      c.quadraticCurveTo(0, -len - 0.2, -4.2, -len + 2.6);
-      c.closePath();
-    }, '#cbd5e1', INK, 1.1);
-    ctx.restore();
-  }
-
-  // =====================================================================
-  // CITADELS — 4 races × ★1 / ★2 / ★3
-  // =====================================================================
-
-  function stoneBlock(ctx, x, y, w, h, base, hi) {
-    rr(ctx, x, y, w, h, 2, base, INK, 1.6);
-    ctx.save();
-    ctx.fillStyle = hi;
-    ctx.fillRect(x + 1.6, y + 1.4, w - 3.2, Math.min(3, h * 0.28));
-    ctx.restore();
-    // brick seams
-    ctx.save();
-    ctx.strokeStyle = 'rgba(26,20,18,0.28)';
-    ctx.lineWidth = 0.8;
-    for (let yy = y + 5.5; yy < y + h - 1.5; yy += 4.2) {
-      ctx.beginPath(); ctx.moveTo(x + 1.5, yy); ctx.lineTo(x + w - 1.5, yy); ctx.stroke();
+    // Clan masks, heavy shoulders, split blades and cavalry.
+    function orcHead(x, y, s, troll = false) {
+      at(x, y, s, -.1, () => {
+        const face = troll ? grad(-5, 5, '#8fffe5', '#29b4be', '#15507a') : green;
+        path('M-5 -2 L-10 -4 Q-9 1 -5 2 L-4 5 Q1 8 6 5 L7 2 6 0 7 -3 Q5 -8 -2 -6 L-5 -5Z', face);
+        tint('M-8 -3 L-5 -1 -5 1Z M-3 -4 Q1 -6 5 -4 L1 -3Z', '#ecffab80');
+        path('M-3 2 Q2 0 7 2 L6 6 Q1 8 -3 5Z', face, .8);
+        line('M-3 -2.5 L1 -1 M4 -1 L6 -2.5 M-2 3 Q2 4 6 3', ink, 1.15);
+        tint('M-2.8 -1.45 L.6 -.4 -1 .4 -2.4 .1Z M4 -.4 L6 -1.5 5.5 .1 4.5 .5Z', '#ffed82');
+        path(troll ? 'M-1 4 Q-6 2 -5 -4 Q-3 1 0 2Z M5 4 Q10 2 9 -4 L4 2Z' :
+          'M-1 4 Q-4 4 -4 -.6 L.1 3Z M4 3 L7 -.7 Q8 3 5 4Z', '#fffad2', .54);
+        if (veteran) {
+          path('M-6 -5 Q-1 -8 6 -5 L7 -3 -6 -3Z', cloth, .8);
+          gem(2, -4, .8);
+        }
+      });
     }
-    ctx.restore();
-  }
-
-  function crenels(ctx, x, y, w, n, color) {
-    const step = w / n;
-    for (let i = 0; i < n; i++) {
-      if (i % 2 === 1) continue;
-      rr(ctx, x + i * step, y, step * 0.92, 4.2, 0.6, color, INK, 1.2);
+    function grunt() {
+      shoe(-7, 6, 1.12, .2); shoe(5, 6, 1.17, -.17);
+      path('M-10 -10 L7 -12 11 -3 6 1 6 4 -1 3 -5 6 -10 1Z', green);
+      path('M-8 -11 L7 -3 6 1 -9 -7Z', wood);
+      path('M-9 -2 L7 -1 6 4 0 6 -9 3Z', cloth);
+      line('M-8 -.5 L6 .5', trim, 1.3);
+      plate(6, -10, .95, .29, true);
+      orcHead(-1.8, -12, 1.08);
+      if (elite) plume(-2, -17, .86);
+      plate(-10, -8, 1.14, -.44, true);
+      path('M-13 -6 Q-16 1 -8 1 L-4 -3 -8 -7Z', green);
+      at(1, .5, 1 - hit * .08, .78 + hit * .72, () => {
+        path('M-1.2 9 L-1.2 -22 1.2 -22 1.2 9Z', wood);
+        path('M-2 -21 L2 -21 Q4 -20 7 -24 Q11 -17 7 -10 Q3 -15 1 -14 L-5 -12 -7 -19Z', iron);
+        path('M2 -20 L7 -24 Q10 -17 7 -11 L2 -15Z M-2 -20 L-7 -21 -6 -13 -2 -15Z', crimson, 1);
+        line('M7 -23 Q9 -17 7 -12 M-6 -20 L-5.5 -14', '#ffcb96', 1.05);
+        gem(0, -17, 1.28, '#ff4829'); charge(6, -17, '#ff5027');
+        fist(0, -7, 1.05, green); fist(0, 4, 1.14, green);
+      });
     }
-  }
+    function wolf() {
+      path('M-8 -3 Q-17 0 -22 -10 L-18 -8 -18 -12 Q-12 -11 -8 -3Z', iron);
+      path('M-15 5 L-12 0 Q-15 -6 -10 -9 L5 -9 11 -12 13 -2 8 1 11 5 15 6 14 8 7 8 2 1 -6 2 -9 5 -6 7 -6 9 -16 8Z', iron);
+      path('M-11 -6 L-6 -10 3 -10 6 -1 -2 3 -9 0Z', cloth);
+      line('M-9 -1 L-2 2 5 -1', trim, 1.2);
+      path('M6 -8 L5 -15 11 -11 16 -14 16 -8 21 -4 18 0 13 1 9 5 9 2 4 3 6 -2 2 -1Z', iron);
+      tint('M6 0 L11 -4 15 -3 19 -4 17 0 13 0 10 3 11 0Z', '#b3bcc1');
+      path('M10 -8 L15 -6 11 -5Z', '#ff9c17', .8);
+      path('M18 -5 L22 -5 20 -2 18 -3Z M14 -2 L17 -2 16 2Z', bone, .8);
+      line('M7 -12 L10 -9 M6 -6 L8 -7', '#abb4c5');
+    }
+    function raider() {
+      wolf();
+      path('M-7 -10 L-6 -15 4 -15 6 -9 0 -6 -1 -2 -6 -4Z', cloth);
+      shoe(-3, -3, .75); orcHead(-2, -16, .74); plate(-7, -11, .75, -.6, true);
+      at(5, -12, 1, .38 + 1.03 * hit, () => {
+        path('M-1 3 L-2 -3 Q3 -6 4 -15 Q8 -6 1 -2 L1 3Z', silver);
+        line('M4 -12 Q5 -7 1 -4', white, 1.2);
+        line('M-3 -3 L3 -2', trim, 1.7); charge(4, -10);
+      });
+      fist(5, -12, .83, green);
+      at(-12, -6, .93, -.32, () => {
+        oval(0, 0, 5, 6, '#67442b99', 1.8);
+        oval(0, 0, 5, 6, null, 1, '#f4b45b');
+        line('M-4 -3 L3 4 M-2 -5 L5 1 M-5 1 L-1 5 M-4 3 L3 -4 M-2 5 L5 -1 M-5 -1 L-1 -5', '#f4b45b', .78);
+      });
+    }
+    function hunter() {
+      const teal = grad(-8, 7, '#71fadc', '#249da9', '#225370');
+      path('M-7 -1 L-12 6 -9 8 -14 8 -16 6 -11 -3 -6 -5 -7 -12 0 -14 1 -5 8 -3 6 5 10 7 4 8 3 1 -3 -1Z', teal);
+      path('M-9 -6 L1 -7 4 -2 0 3 -3 0 -8 2Z', cloth);
+      line('M-8 -5 L2 -4', trim, 1.4);
+      path('M0 -12 L6 -9 12 -11 14 -8 7 -5 0 -7Z', teal);
+      fist(12, -10, .76, teal);
+      path('M-6 -19 Q-15 -22 -12 -28 L-8 -25 -8 -30 -3 -26 0 -29 2 -21Z', grad(-30, -21, '#ff7a2d', '#f12332', '#a70d31'));
+      line('M-8 -23 L-6 -22 M-5 -26 L-3 -22 M-1 -25 L0 -22', '#ff9d52');
+      orcHead(-2, -16, .87, true); plate(-7, -11, .72, -.28);
+      line('M-12 3 L-9 4 M4 3 L6 3 M3 5 L6 5', trim, 1.1);
+      line('M-9 -3 L-11 1 M-5 -3 L-2 -4', '#a5ffe3');
+      at(-9 + 5 * hit, -7 - 2 * hit, .98, -.17 + hit * .23, () => {
+        line('M-10 0 L23 0', ink, 2.7); line('M-10 0 L23 0', '#da8950', 1.2);
+        path('M19 0 L24 -3 31 0 24 3Z', silver);
+        tint('M22 0 L29 0 24 -2Z', white);
+        path('M21 -1 L18 -3 19 0 15 3 21 2Z', cloth, .8);
+        charge(26, 0); fist(0, 0, .92, teal);
+      });
+    }
+    function tusk() {
+      path('M-3 0 Q-10 -7 -7 -16 Q-5 -7 3 -5 L3 0Z', bone);
+      tint('M-7 -13 Q-6 -5 -1 -3 L-4 -4Z', white);
+      path('M-4 -4 L2 -6 4 -2 -2 0Z', gold, .85);
+    }
+    function totem() {
+      oval(0, 6, 14, 4.3, iron, 1.3);
+      path('M-9 6 L-7 -21 7 -21 9 6 Q1 10 -9 6Z', wood);
+      pair(6, 2, .89, () => {
+        path('M0 -21 Q-9 -19 -12 -10 L-8 -12 -11 -5 -5 -9 -7 -2 0 -7Z', cloth);
+        line('M-9 -9 L-2 -15 M-6 -6 L-1 -10', light);
+      });
+      path('M-8 -5 L8 -5 8 2 0 6 -8 2Z', cloth);
+      line('M-8 1 L0 5 8 1', trim, 1.1);
+      pair(6, -17, .96, tusk);
+      path('M-10 -22 L-3 -21 0 -24 3 -21 10 -22 9 -12 5 -12 4 -6 0 -3 -5 -6 -6 -12 -10 -12Z', wood);
+      path('M-9 -19 L0 -16 9 -19 6 -13 0 -11 -7 -13Z', ink);
+      tint('M-7 -17 L-2 -15 -5 -14Z M7 -17 L2 -15 5 -14Z', ice);
+      path('M-4 -11 L0 -14 4 -11 0 -7Z M-7 -11 L-4 -10 -6 -4Z M7 -11 L4 -10 6 -4Z', bone, .83);
+      gem(0, -20, 1); gem(0, 0, 1.15);
+      if (veteran) line('M-10 -20 L0 -17 10 -20 M-8 -5 L0 -2 8 -5', trim, 1.17);
+      if (elite) skull(0, -23, .67);
+      glow(0, -27, 5 + 3 * hit, ice);
+      arc(-9, -26, 1.52, .12 * pulse);
+      arc(-6, -29, .95, -.28 * pulse);
+      if (hit) arc(0, -26, 1.9 * hit, .5);
+    }
+    function catapult() {
+      wheel(-10, -2, .88); wheel(10, -2, .85);
+      flag(-10, -13, .73, 15);
+      at(-2 * hit, -8, 1, hit * 1.31, () => {
+        path('M-14 -9 L11 5 9 9 -16 -6Z', wood);
+        line('M-13 -7 L9 6', '#f7b65c');
+        path('M6 3 L13 5 12 11 5 9Z M-20 -11 L-8 -6 -11 -4 -17 -5Z', iron);
+        // The arm returns empty after release. The game owns the travelling shot.
+        const release = phase > 0 && phase < .59 ? (.59 - phase) * 42 : 0;
+        if (release < 10) at(-14 + hit * 3 + release * .3, -11 - hit - release, 1, -hit, () => {
+          fire(0, -1, 1.16);
+          path('M-5 0 L-3 -4 2 -5 5 -2 4 3 -2 4Z', iron, 1);
+          line('M-3 -3 L1 -1 -1 0 2 3 M1 -1 L4 -2', '#ff8a19', 1.1);
+          charge(-2, -3, '#ff8320', .3);
+        });
+      });
+      path('M-11 1 L-3 -10 3 -10 12 1 7 2 0 -6 -6 2Z', wood);
+      path('M-17 -3 L0 -1 16 -5 16 1 0 6 -17 3Z', cloth);
+      line('M-15 -1 L0 1 15 -3', trim);
+      wheel(-10, 4, .97, iron, veteran); wheel(9, 3, 1.07, iron, true);
+      oval(0, -8, 3.5, 3.5, iron, 1); gem(0, -8, .92);
+    }
 
-  function coneRoof(ctx, cx, baseY, halfW, h, color, hi) {
-    poly(ctx, [[cx - halfW, baseY], [cx, baseY - h], [cx + halfW, baseY]], color, INK, 1.5);
-    shape(ctx, (c) => {
-      c.moveTo(cx - halfW * 0.45, baseY - 1);
-      c.lineTo(cx - 0.6, baseY - h + 2);
-      c.lineTo(cx + halfW * 0.05, baseY - 1);
-      c.closePath();
-    }, hi, false);
-  }
+    // Moonwood. Individual leaf sprays overlap the forked trunks.
+    const leaves = grad(-7, 5, '#e0ff74', '#4dc45a', '#136454', '#123d44');
+    const lilac = grad(-7, 5, '#f7dfff', '#b487ff', '#5536a1', '#272263');
+    function foliage(x, y, s, a, color = leaves) {
+      at(x, y, s, a, () => {
+        path('M-10 1 Q-8 -4 -5 -4 L-6 -6 -1 -5 2 -8 5 -4 Q9 -4 10 1 L7 0 8 4 4 3 2 6 -1 3 -6 5 -5 2Z', color, 1);
+        tint('M-9 0 L-4 -3 -4 -1 1 -4 -1 0 4 -2 2 2 -1 1 -5 3 -4 0Z', '#ffffff42');
+        line('M-5 -3 L-3 -4 0 -3 2 -6 4 -4 M5 -2 L7 -1', '#ffffd682', .85);
+      });
+    }
+    function moon(x, y, s) {
+      at(x, y, s, -.24, () => {
+        path('M3 -6 C-6 -3 -2 6 6 2 C3 10 -7 7 -7 0 Q-7 -6 3 -6Z', bone, .94);
+        line('M-5 2 Q-7 -2 -1 -5', white, 1.2);
+      });
+    }
+    function rootHand(x, y, s, a) {
+      at(x, y, s, a, () => {
+        path('M-4 -5 L0 -4 5 -6 4 -2 6 0 4 4 1 6 -4 4 -6 0Z', wood);
+        line('M-4 -2 L-3 2 -1 3 M-1 -2 L0 3 M2 -3 L3 1', '#ffbf68', .93);
+        if (veteran) path('M-5 -4 L0 -3 5 -5 5 -2 0 0 -5 -1Z', gold, .75);
+        charge(2, 1, mint, hit * .6);
+      });
+    }
+    function trunk(s, y, color) {
+      at(0, y, s, 0, () => {
+        path('M-9 -11 L-5 -5 -1 -10 3 -6 9 -11 7 -2 6 4 10 9 3 7 1 10 -1 6 -4 9 -4 6 -10 8 -7 2Z', wood);
+        tint('M-7 -5 L-4 -2 0 -1 6 -4 4 0 1 2 -3 1 -6 0Z', '#251729');
+        line('M-6 1 L-7 5 M-4 2 L-3 5 M-1 3 L1 7 M5 1 L4 5 M-6 -5 L0 -2 6 -5', '#f6ae58', .9);
+        tint('M-5 -2 L-1 -.5 Q-4 1 -5 -2 M5 -2 L1 -.5 Q4 1 5 -2', color);
+        glow(0, -1, 4, color);
+      });
+    }
+    function treant() {
+      path('M-12 7 L-9 -4 8 -4 13 8 8 7 5 9 3 3 -3 3 -6 10 -9 8 -14 9Z', wood);
+      trunk(1.06, -6, mint);
+      path('M-9 -4 L-1 0 9 -4 7 1 -1 4 -8 0Z', cloth);
+      gem(0, 1, .92);
+      rootHand(-12, 0, 1.12, .3);
+      rootHand(12 + 2 * hit, -3 - 4 * hit, 1.05, -.3 + hit);
+      foliage(-8, -13, .84, -.4); foliage(8, -14, .8, .35);
+      foliage(0, -15, 1.03, 0);
+      if (elite) moon(0, -17, .86);
+    }
+    function boulder() {
+      path('M-6 1 L-4 -5 1 -7 6 -3 7 2 2 6 -4 5Z', lilac);
+      tint('M-4 -4 L1 -6 4 -3 0 -2 -3 1Z', '#dedfff');
+      line('M-4 1 L0 -2 4 1 1 4 -1 2 1 1', ice, 1);
+      glow(0, 0, 6 + hit * 2, '#b682ff');
+    }
+    function ancient() {
+      path('M-17 7 L-11 3 -9 -9 -15 -20 -7 -15 -2 -26 5 -16 14 -19 9 -6 9 1 15 8 9 6 6 9 2 4 1 9 -4 6 -9 10 -8 6Z', wood);
+      at(5, -7, 1, hit * .38, () => {
+        path('M-2 0 Q11 -2 8 -10 L5 -15 10 -13 12 -17 16 -15 Q16 -2 9 1 L0 5Z', wood);
+        at(10, -15, .96, -hit, boulder);
+        charge(10, -15, ice);
+      });
+      trunk(1.16, -10, ice);
+      rootHand(-13, -4, 1, .18);
+      path('M-8 -5 L0 -2 8 -6 6 0 0 6 -7 0Z', cloth);
+      gem(0, 0, 1.1);
+      foliage(-11, -20, .89, -.59, lilac); foliage(4, -21, .77, .1, lilac);
+      foliage(-4, -25, 1.25, -.16, lilac); moon(-3, -26, 1);
+    }
+    function elfHead(x, y, s, hood) {
+      at(x, y, s, -.1, () => {
+        path('M-5 -5 Q-8 -3 -10 2 L-15 4 Q-12 6 -8 5 L-11 8 Q-6 8 -3 5 L4 7 6 1Z', silver);
+        path('M-7 -1 Q-8 -8 0 -9 Q7 -8 7 -1 L5 4 1 6 -4 4Z', elf);
+        path('M-7 3 L-9 -2 Q-7 -11 2 -10 L9 -4 6 -2 4 -4 Q0 0 -4 0 L-4 5Z', hood ? cloth : silver);
+        line('M-6 -4 Q-2 -9 2 -8 L6 -5', hood ? light : '#fff', 1.05);
+        path('M-4 -1 Q-6 4 -10 7 Q-4 7 -2 2 L-2 -1Z', silver, .66);
+        line('M-5 1 L-7 5 M-3 -1 L1 -2', '#fff');
+        path('M-4 0 L-13 -4 Q-10 1 -4 2Z', elf, .85);
+        line('M-2 0 L1 1 M4 1 L6 0', '#2b173f', 1.45);
+        line('M-1 1 L1 1.5 M4 1.6 L5 1', ice, .9);
+        line('M1 4 L3 3.5', '#733c73');
+        if (veteran) gem(2, -5, .94);
+        if (elite) moon(-4, -6, .6);
+      });
+    }
+    function archer() {
+      cape(-3, -9, .86, .19);
+      path('M-5 -2 L3 -2 6 5 9 7 3 8 0 2 -6 8 -12 8 -8 4Z', purple);
+      path('M-6 -10 L1 -12 5 -8 3 -5 6 1 -1 0 -8 3 -6 -5Z', cloth);
+      line('M-5 -4 L3 -3 M-7 1 L0 -1 5 0', trim, 1.14);
+      elfHead(-3, -12, .86, true);
+      path('M2 -10 L11 -8 11 -5 1 -6Z', elf);
+      plate(-7, -6, .65, -.5);
+      const pull = phase > .4 ? hit : hit * .16;
+      at(11, -6, .94, -.16, () => {
+        path('M-3 -13 Q3 -11 3 -5 L6 0 3 5 Q3 10 -3 14 Q0 8 0 4 L2 0 0 -4 Q0 -10 -3 -13Z', silver, .95);
+        line('M-2 -12 Q3 -8 2 -5 L5 0 2 5 Q2 10 -2 13', ice, .88);
+        c.beginPath(); c.moveTo(-3, -13); c.lineTo(-12 - pull * 6, 0); c.lineTo(-3, 14);
+        c.lineWidth = .72; c.strokeStyle = '#e4fffc'; c.stroke();
+        at(-pull * 6, 0, 1, 0, () => {
+          line('M-14 0 L8 0', ink, 1.8); line('M-14 0 L8 0', white);
+          path('M6 -2 L12 0 6 2Z', ice, .73);
+          fist(-12, 0, .75, elf); charge(9, 0, ice);
+        });
+        fist(0, 0, .75, elf);
+      });
+    }
+    function disc(x, y, s, angle) {
+      at(x, y, s, angle, () => {
+        for (let i = 0; i < 3; i++) at(0, 0, 1, i * tau / 3, () => {
+          path('M-1 1 Q-8 -4 1 -10 Q-1 -5 2 -2 L1 1Z', silver, .98);
+          line('M-3 -3 Q-3 -6 0 -8', white, .94);
+          tint('M-1 -2 L-2 -5 1 -1Z', ice);
+        });
+        oval(0, 0, 2.9, 2.9, gold, .8); gem(0, 0, .85, '#9b46ff');
+        charge(0, 0, ice);
+      });
+    }
+    function huntress() {
+      line('M-10 -3 C-24 -1 -22 -14 -17 -11 C-13 -8 -23 -6 -19 -4', ink, 3);
+      line('M-13 -3 Q-21 -3 -20 -9', '#69578c', 1);
+      path('M-15 5 Q-16 -6 -11 -7 Q-6 -9 4 -6 L12 -7 13 -1 11 3 17 6 16 8 11 8 5 1 Q1 3 -5 0 L-9 5 -5 7 -6 9 -13 8 -10 3Z', obsidian);
+      line('M-14 1 Q-13 -6 -9 -6 M7 0 L12 6 15 6', '#8975ae', 1);
+      path('M8 -3 L8 -11 13 -8 18 -10 18 -5 21 -2 18 1 14 2Z', obsidian);
+      tint('M11 -6 L15 -4 12 -4Z M16 -4 L18 -6 18 -4Z', '#e4ff58');
+      path('M14 -2 L15 1 17 -2Z', bone, .65);
+      cape(-1, -12, .65, .51);
+      path('M-8 -7 L-5 -14 1 -13 6 -6 1 0 -6 -2Z', cloth);
+      line('M-7 -5 L1 -1 5 -5', trim, 1.1);
+      elfHead(-3, -13.5, .77, false); shoe(-4, -1, .78);
+      line('M-3 -8 L2 -6 1 -3 M8 -4 L11 0', trim, 1.05);
+      gem(2, -5, .75);
+      path('M2 -12 L9 -14 10 -11 3 -9Z', elf);
+      disc(10 + 5 * hit, -13, .96, .32 + hit * 4);
+    }
+    function glaive() {
+      wheel(9, -2, .78, gold);
+      path('M-19 -14 Q-12 -9 5 -9 L17 -3 4 4 -15 1Z', wood);
+      path('M-17 -11 L15 -6 12 -2 -13 -5Z', cloth);
+      line('M-14 -8 L10 -4', trim, 1.3);
+      path('M-8 -16 Q10 -15 15 -8 Q22 0 1 7 Q11 0 9 -6 Q7 -11 -8 -16Z', silver);
+      line('M-2 -14 Q12 -11 13 -5 Q15 0 7 3', ice, 1.2);
+      line('M-6 -16 L-14 -6 1 7', '#f7e5ff');
+      wheel(-10, 3, 1.09, gold); wheel(7, 4, .8, gold);
+      disc(2 + hit * 8, -11, 1.43, time * 2 + hit * 4);
+    }
 
-  function archDoor(ctx, cx, bottom, w, h, fill) {
-    shape(ctx, (c) => {
-      c.moveTo(cx - w / 2, bottom);
-      c.lineTo(cx - w / 2, bottom - h + w / 2);
-      c.arc(cx, bottom - h + w / 2, w / 2, Math.PI, 0);
-      c.lineTo(cx + w / 2, bottom);
-      c.closePath();
-    }, fill, INK, 1.4);
-  }
-
-  function lionCrest(ctx, x, y, r) {
-    circ(ctx, x, y, r, '#facc15', INK, 1.2);
-    // mane
-    circ(ctx, x, y, r * 0.62, '#f59e0b', false);
-    circ(ctx, x, y + r * 0.05, r * 0.42, '#fde68a', INK, 0.8);
-    circ(ctx, x - r * 0.16, y - r * 0.05, r * 0.08, INK, false);
-    circ(ctx, x + r * 0.16, y - r * 0.05, r * 0.08, INK, false);
-  }
-
-  function holyBeam(ctx, x, top, bottom, time) {
-    const p = 0.16 + 0.06 * Math.sin(time * 2.4);
-    ctx.save();
-    ctx.globalAlpha = p;
-    poly(ctx, [[x - 3, top], [x + 3, top], [x + 11, bottom], [x - 11, bottom]], '#fef9c3', false);
-    ctx.globalAlpha = p * 1.6;
-    poly(ctx, [[x - 1.4, top], [x + 1.4, top], [x + 5, bottom], [x - 5, bottom]], '#fffbeb', false);
-    ctx.restore();
-  }
-
-  function drawHumanCitadel(ctx, star, P, time, atk) {
-    if (star <= 1) {
-      // ★1 城镇大厅：石砌木梁箭楼
-      stoneBlock(ctx, -15, -8, 30, 18, '#cbd5e1', '#f1f5f9');
-      // timber beams
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(-15, -3, 30, 2.2);
-      ctx.fillRect(-8, -8, 2.2, 18);
-      ctx.fillRect(6, -8, 2.2, 18);
-      line(ctx, -15, -8, 15, -8, INK, 1.4);
-      // wooden watch loft
-      rr(ctx, -10, -18, 20, 10, 1.5, '#b45309', INK, 1.5);
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(-8.5, -16.5, 17, 2);
-      // plank roof
-      poly(ctx, [[-13, -18], [0, -27], [13, -18]], '#78350f', INK, 1.5);
-      line(ctx, -8, -20.5, 8, -20.5, '#a16207', 1);
-      // arrow slit
-      rr(ctx, -1.4, -16, 2.8, 5, 1, '#1c1917', INK, 0.9);
-      archDoor(ctx, 0, 10, 8, 11, '#451a03');
-      flag(ctx, 0, -26, 1, P, time, 9);
-      // small side palisade hint
-      rr(ctx, -19, 2, 4, 8, 1, '#a8a29e', INK, 1.2);
-      rr(ctx, 15, 2, 4, 8, 1, '#a8a29e', INK, 1.2);
-    } else if (star === 2) {
-      // ★2 主城要塞：蓝顶金徽双塔
-      stoneBlock(ctx, -14, -12, 28, 22, '#cbd5e1', '#f8fafc');
-      crenels(ctx, -14, -16, 28, 7, '#e2e8f0');
-      for (const sx of [-22, 13]) {
-        stoneBlock(ctx, sx, -20, 9.5, 30, '#e2e8f0', '#f8fafc');
-        coneRoof(ctx, sx + 4.75, -20, 6.6, 12, P.main, P.light);
-        rr(ctx, sx + 3.2, -12, 3, 5, 1, '#1e293b', INK, 0.9);
-        flag(ctx, sx + 4.75, -31, sx < 0 ? -1 : 1, P, time, 7, P.trim);
+    // Necropolis. Cold reflected light against warm bone.
+    function skull(x, y, s, a = 0) {
+      at(x, y, s, a, () => {
+        path('M-6 1 Q-8 -7 0 -7 Q7 -7 6 0 L6 3 4 3 3 6 -2 6 -3 4 -5 4Z', bone);
+        tint('M-5 -2 Q-4 -7 2 -6 L-1 -5 -2 -3Z', white);
+        path('M-4 -1 L0 .4 Q-2 4 -4 1Z M2 0 L5 -1 Q6 2 3 2Z M1 2 L2 3 0 3Z', '#22152a', .68);
+        oval(-1.9, .9, .84, .65, mint); oval(4, .6, .72, .62, mint);
+        line('M-1 4 L-1 5.8 M1 4 L1 6 M3 4 L3 5 M2 -6 L1 -4 3 -3', '#694d4c', .66);
+      });
+    }
+    function ghoul() {
+      path('M-16 6 L-12 0 Q-17 -9 -6 -12 Q4 -16 11 -8 L8 0 -1 0 -6 4 -3 7 -9 7 -9 4 -12 8Z', dead);
+      line('M-12 -3 L-9 -6 -6 -4 M-11 0 L-8 -2', '#4d5147', 1.1);
+      for (let i = 0; i < 5; i++) at(-12 + 3.25 * i, -6 - 5 * sin(i * .57), .88, i * .3, () =>
+        path('M-2 1 L-3 -4 1 -2 2 1Z', bone, .8));
+      path('M-7 -8 L-3 -12 5 -10 2 -3 -4 -2 -9 1Z', cloth);
+      function claw() {
+        path('M-6 -4 Q-2 -6 2 -1 L7 -2 8 1 1 4 -7 1Z', dead);
+        path('M6 -2 Q11 -4 15 -2 L8 0 Q14 -1 16 1 L8 2 Q13 2 14 5 L5 3Z', red, .92);
+        line('M7 -1 L12 -2 M7 1 L13 1 M7 2 L11 3', '#ff986d', .6);
+        charge(12, 1, '#ff3939');
       }
-      // central blue roof
-      coneRoof(ctx, 0, -16, 8, 9, P.main, P.light);
-      lionCrest(ctx, 0, -8, 4.2);
-      archDoor(ctx, 0, 10, 9, 12, '#451a03');
-      line(ctx, -2.2, 9, -2.2, 1, '#78350f', 0.8);
-      line(ctx, 2.2, 9, 2.2, 1, '#78350f', 0.8);
-    } else {
-      // ★3 暴风城堡：圣光金顶大教堂 + 双翼旌旗 + 圣光柱
-      holyBeam(ctx, 0, -48, -34, time);
-      // wide cathedral nave, gold gable rather than twin blue towers
-      stoneBlock(ctx, -18, -10, 36, 20, '#f8fafc', '#ffffff');
-      // side chapels with gold roofs
-      stoneBlock(ctx, -27, -2, 10, 12, '#e2e8f0', '#f8fafc');
-      stoneBlock(ctx, 17, -2, 10, 12, '#e2e8f0', '#f8fafc');
-      poly(ctx, [[-28, -2], [-22, -10], [-16, -2]], '#facc15', INK, 1.4);
-      poly(ctx, [[16, -2], [22, -10], [28, -2]], '#facc15', INK, 1.4);
-      // pointed gothic facade
-      poly(ctx, [[-13, -10], [0, -24], [13, -10]], '#f1f5f9', INK, 1.6);
-      // stained glass lancets
-      archDoor(ctx, -7, -8, 4.2, 8, '#38bdf8');
-      archDoor(ctx, 7, -8, 4.2, 8, '#f472b6');
-      // cathedral body upper
-      rr(ctx, -9, -30, 18, 8, 1.5, '#fffbeb', INK, 1.5);
-      // rose window
-      circ(ctx, 0, -16.5, 4.6, '#fde68a', '#b45309', 1.3);
-      line(ctx, 0, -23.5, 0, -15.5, '#b45309', 0.9);
-      line(ctx, -4, -19.5, 4, -19.5, '#b45309', 0.9);
-      // golden dome
-      shape(ctx, (c) => {
-        c.moveTo(-11, -30);
-        c.quadraticCurveTo(-12, -44, 0, -46);
-        c.quadraticCurveTo(12, -44, 11, -30);
-        c.closePath();
-      }, '#facc15', INK, 1.6);
-      shape(ctx, (c) => {
-        c.moveTo(-6, -31);
-        c.quadraticCurveTo(-6, -41, -1.5, -43);
-        c.quadraticCurveTo(-3, -36, -2.5, -31);
-        c.closePath();
-      }, '#fef08a', false);
-      line(ctx, 0, -46, 0, -51, '#b45309', 1.4);
-      poly(ctx, [[0, -52], [3.4, -49.6], [0, -47.2], [-3.4, -49.6]], '#fde047', INK, 0.9);
-      // twin wing banners
-      flag(ctx, -20.5, -13, -1, P, time, 9);
-      flag(ctx, 20.5, -13, 1, P, time, 9);
-      lionCrest(ctx, 0, -8.5, 4.4);
-      archDoor(ctx, 0, 10, 10, 13, '#451a03');
-      // gold trim at base
-      rr(ctx, -16, 7.5, 32, 2.4, 1, '#facc15', INK, 1.0);
+      at(7, -4, .83, -.24 - hit * .6, claw);
+      at(7, -6, .92, .14, () => {
+        path('M-6 2 Q-8 -6 -1 -7 Q6 -7 6 -1 L8 0 6 5 2 6 -2 4Z', dead);
+        path('M-2 -2 L2 -1 1 1 -1 1Z M3 2 L8 0 6 4 0 3Z', ink, .65);
+        tint('M1 2 L3 4 4 2 5 4 7 1Z', white);
+        oval(0, -.35, 1, .7, '#ff4226');
+      });
+      plate(-5, -5, .72, -.48, true);
+      at(-1 + 6 * hit, 3 - 4 * hit, 1, .29 - hit * .43, claw);
     }
-    if (atk > 0.2) muzzleFlash(ctx, 12, -18, 0.7, atk);
-  }
-
-  function spikes(ctx, pts, color) {
-    for (const [x, y, h, lean] of pts) {
-      poly(ctx, [[x - 2.4, y], [x + (lean || 0), y - h], [x + 2.4, y]], color || '#e7e5e4', INK, 1.1);
-    }
-  }
-
-  function brazier(ctx, x, y, time, s) {
-    s = s || 1;
-    const f = Math.sin(time * 9) * 1.4;
-    const f2 = Math.sin(time * 13 + 1) * 1.1;
-    poly(ctx, [[x - 4.5 * s, y], [x - 3 * s, y + 3.5 * s], [x + 3 * s, y + 3.5 * s], [x + 4.5 * s, y]], '#44403c', INK, 1.2);
-    glow(ctx, x, y - 4 * s, 8 * s, '#fb923c', 0.35);
-    shape(ctx, (c) => {
-      c.moveTo(x - 4 * s, y);
-      c.quadraticCurveTo(x - 3 * s, y - 6 * s + f, x - 0.5 * s, y - 9 * s - f);
-      c.quadraticCurveTo(x + 1 * s, y - 5 * s, x + 4 * s, y);
-      c.closePath();
-    }, '#f97316', false);
-    shape(ctx, (c) => {
-      c.moveTo(x - 2 * s, y);
-      c.quadraticCurveTo(x - 1 * s, y - 4 * s, x + 0.4 * s, y - 6.5 * s + f2);
-      c.quadraticCurveTo(x + 1.6 * s, y - 3 * s, x + 2 * s, y);
-      c.closePath();
-    }, '#fde047', false);
-  }
-
-  function tusk(ctx, dir, x0, y0, x1, y1, thick) {
-    shape(ctx, (c) => {
-      c.moveTo(dir * x0, y0);
-      c.quadraticCurveTo(dir * (x0 + thick + 6), (y0 + y1) / 2, dir * x1, y1);
-      c.quadraticCurveTo(dir * (x0 + thick * 0.4), (y0 + y1) / 2 + 3, dir * (x0 - thick * 0.6), y0 - 1);
-      c.closePath();
-    }, '#fef3c7', INK, 1.4);
-  }
-
-  function drawOrcCitadel(ctx, star, P, time, atk) {
-    if (star <= 1) {
-      // ★1 大厅：木刺战鼓部落营地
-      // palisade
-      for (let i = 0; i < 7; i++) {
-        const x = -18 + i * 5.4;
-        poly(ctx, [[x, 9], [x, -6], [x + 2.3, -10], [x + 4.6, -6], [x + 4.6, 9]], '#a16207', INK, 1.2);
+    function fiend() {
+      function leg() {
+        path('M0 0 L7 -8 12 -7 16 6 10 -3 8 -3 3 3Z', obsidian, 1);
+        line('M4 -3 L8 -7 11 -6', veteran ? trim : '#9786cf');
       }
-      // hide tent
-      poly(ctx, [[-12, 8], [-8, -14], [8, -14], [12, 8]], '#b91c1c', INK, 1.6);
-      poly(ctx, [[-8, -14], [0, -22], [8, -14]], '#7f1d1d', INK, 1.5);
-      // tent stripes team
-      poly(ctx, [[-6, -2], [6, -2], [7, 2], [-7, 2]], P.main, false);
-      archDoor(ctx, 0, 8, 8, 10, '#292524');
-      // war drum
-      ell(ctx, 13, 4, 5.2, 4.2, '#92400e', INK, 1.3);
-      ell(ctx, 13, 2.2, 5.2, 2.2, '#fde68a', INK, 1.1);
-      line(ctx, 10, 0, 15.5, -5, '#78350f', 1.3);
-      spikes(ctx, [[-16, -6, 6, -2], [16, -6, 6, 2]], '#f5f5f4');
-      flag(ctx, -2, -20, 1, P, time, 8);
-    } else if (star === 2) {
-      // ★2 部落要塞：黑铁尖刺红顶尖塔
-      poly(ctx, [[-16, 10], [-13, -16], [0, -24], [13, -16], [16, 10]], '#44403c', INK, 1.7);
-      poly(ctx, [[-13, -16], [0, -24], [0, 10], [-16, 10]], '#57534e', false);
-      // red roof band
-      poly(ctx, [[-14, -14], [0, -23], [14, -14], [11, -10], [0, -17], [-11, -10]], '#b91c1c', INK, 1.4);
-      rr(ctx, -12, -8, 24, 4, 1, P.main, INK, 1.1);
-      // iron spikes
-      spikes(ctx, [[-12, -15, 8, -3], [0, -24, 9, 0], [12, -15, 8, 3], [-17, 0, 7, -4], [17, 0, 7, 4]], '#d6d3d1');
-      // side iron towers
-      rr(ctx, -23, -8, 7, 18, 1.5, '#292524', INK, 1.5);
-      rr(ctx, 16, -8, 7, 18, 1.5, '#292524', INK, 1.5);
-      spikes(ctx, [[-19.5, -8, 7, 0], [19.5, -8, 7, 0]], '#a8a29e');
-      archDoor(ctx, 0, 10, 10, 12, '#1c1917');
-      line(ctx, -3, 8, -3, 0, '#78716c', 0.9);
-      line(ctx, 0, 9, 0, -1, '#78716c', 0.9);
-      line(ctx, 3, 8, 3, 0, '#78716c', 0.9);
-      flag(ctx, 0, -31, 1, P, time, 8);
-    } else {
-      // ★3 奥格堡垒：熔岩火盆酋长大厅 + 巨型兽角门楼
-      tusk(ctx, -1, 12, 10, 20, -26, 5);
-      tusk(ctx, 1, 12, 10, 20, -26, 5);
-      // hall
-      poly(ctx, [[-17, 10], [-15, -14], [0, -22], [15, -14], [17, 10]], '#7f1d1d', INK, 1.7);
-      poly(ctx, [[-15, -14], [0, -22], [0, -6], [-16, -2]], '#991b1b', false);
-      // iron plates
-      rr(ctx, -13, -10, 26, 6, 1.5, '#44403c', INK, 1.3);
-      rr(ctx, -12, -6, 24, 3, 1, P.main, false);
-      spikes(ctx, [[-11, -14, 7, -2], [11, -14, 7, 2], [-18, -2, 6, -3], [18, -2, 6, 3]], '#d6d3d1');
-      // lava cracks
-      curve(ctx, -10, 6, -6, 2, -8, -2, '#fb923c', 1.3);
-      curve(ctx, 9, 7, 6, 3, 10, -1, '#f97316', 1.3);
-      // chieftain gate with horn lintel
-      archDoor(ctx, 0, 10, 12, 14, '#1c1917');
-      shape(ctx, (c) => {
-        c.moveTo(-9, -3);
-        c.quadraticCurveTo(0, -8, 9, -3);
-        c.lineTo(8, -0.5);
-        c.quadraticCurveTo(0, -4.5, -8, -0.5);
-        c.closePath();
-      }, '#fef3c7', INK, 1.2);
-      // lava brazier on roof
-      brazier(ctx, 0, -24, time, 1.15);
-      // side braziers
-      brazier(ctx, -20, -2, time + 1, 0.7);
-      brazier(ctx, 20, -2, time + 2, 0.7);
-      flag(ctx, -6, -22, -1, P, time, 7);
-    }
-    if (atk > 0.25) {
-      ctx.save();
-      ctx.globalAlpha = atk;
-      line(ctx, 6, -6, 16, -12 - atk * 4, '#fdba74', 1.6);
-      ctx.restore();
-    }
-  }
-
-  function canopyBlob(ctx, x, y, r, color) {
-    circ(ctx, x, y, r, color, INK, 1.5);
-    ctx.save();
-    ctx.globalAlpha = 0.45;
-    circ(ctx, x - r * 0.3, y - r * 0.32, r * 0.38, '#ffffff', false);
-    ctx.restore();
-  }
-
-  function lantern(ctx, x, y, time, color) {
-    const sway = Math.sin(time * 2.4 + x) * 0.8;
-    line(ctx, x, y - 5, x + sway, y - 1, '#78350f', 0.9);
-    glow(ctx, x + sway, y + 1.5, 5, color, 0.4);
-    rr(ctx, x - 2.2 + sway, y - 1, 4.4, 5.5, 1.4, color, INK, 1.0);
-    circ(ctx, x + sway, y + 1.6, 1.1, '#fffbeb', false);
-  }
-
-  function drawNightElfCitadel(ctx, star, P, time, atk) {
-    const sway = Math.sin(time * 1.8) * 0.8;
-    if (star <= 1) {
-      // ★1 生命之树：嫩芽月光幼树
-      // roots
-      curve(ctx, -2, 6, -8, 9, -13, 10, '#6b4226', 2.2);
-      curve(ctx, 2, 6, 8, 9, 13, 10, '#6b4226', 2.2);
-      shape(ctx, (c) => {
-        c.moveTo(-6, 10);
-        c.quadraticCurveTo(-4, -2, -4 + sway, -12);
-        c.lineTo(4 + sway, -12);
-        c.quadraticCurveTo(4, -2, 6, 10);
-        c.closePath();
-      }, '#8b5a2b', INK, 1.6);
-      // sprout leaves
-      shape(ctx, (c) => {
-        c.moveTo(sway, -12);
-        c.quadraticCurveTo(-10 + sway, -16, -8 + sway, -24);
-        c.quadraticCurveTo(-1 + sway, -20, sway, -13);
-        c.closePath();
-      }, '#4ade80', INK, 1.4);
-      shape(ctx, (c) => {
-        c.moveTo(sway, -12);
-        c.quadraticCurveTo(10 + sway, -16, 9 + sway, -25);
-        c.quadraticCurveTo(2 + sway, -20, sway, -13);
-        c.closePath();
-      }, '#22c55e', INK, 1.4);
-      canopyBlob(ctx, sway, -16, 6.5, '#86efac');
-      crescent(ctx, sway, -17, 3.2, '#fef08a', '#a16207');
-      glowEyes(ctx, sway, -4, 2.2, 1.1, '#67e8f9');
-      // team ribbon
-      rr(ctx, -5, 2, 10, 2.4, 1, P.main, INK, 0.9);
-    } else if (star === 2) {
-      // ★2 远古之树：繁茂银紫树冠 + 发光符文灯笼
-      curve(ctx, -3, 6, -10, 10, -16, 11, '#6b4226', 2.6);
-      curve(ctx, 3, 6, 10, 10, 16, 11, '#6b4226', 2.6);
-      shape(ctx, (c) => {
-        c.moveTo(-9, 11);
-        c.quadraticCurveTo(-6, -2, -6 + sway, -16);
-        c.lineTo(6 + sway, -16);
-        c.quadraticCurveTo(6, -2, 9, 11);
-        c.closePath();
-      }, '#7c4a24', INK, 1.7);
-      archDoor(ctx, 0, 11, 7, 9, '#3f2a1a');
-      glowEyes(ctx, 0, -6, 2.6, 1.3, '#67e8f9');
-      canopyBlob(ctx, -10 + sway, -15, 7.2, '#16a34a');
-      canopyBlob(ctx, 10 + sway, -15, 7.2, '#22c55e');
-      canopyBlob(ctx, -5 + sway, -21, 7.4, '#a78bfa');
-      canopyBlob(ctx, 6 + sway, -21, 7, '#c4b5fd');
-      canopyBlob(ctx, sway, -17, 8, '#4ade80');
-      canopyBlob(ctx, -1 + sway, -25, 5.4, '#ede9fe');
-      lantern(ctx, -14, -8, time, '#fde68a');
-      lantern(ctx, 14, -8, time + 1, '#a5f3fc');
-      rr(ctx, -6, 1, 12, 2.6, 1, P.main, INK, 0.9);
-    } else {
-      // ★3 永恒之树：璀璨远古大树 + 星辉月井光环
-      // moonwell ring
-      ctx.save();
-      ctx.globalAlpha = 0.55;
-      ell(ctx, 0, 11, 24, 7.5, 'rgba(165,243,252,0.35)', '#67e8f9', 1.6);
-      ctx.restore();
-      ell(ctx, 0, 11, 19, 5.6, 'rgba(224,242,254,0.35)', '#a5f3fc', 1.1);
-      curve(ctx, -4, 7, -14, 11, -22, 12, '#6b4226', 3);
-      curve(ctx, 4, 7, 14, 11, 22, 12, '#6b4226', 3);
-      curve(ctx, -2, 8, -6, 12, -10, 13, '#7c4a24', 2.2);
-      shape(ctx, (c) => {
-        c.moveTo(-11, 12);
-        c.quadraticCurveTo(-7, -4, -7 + sway, -20);
-        c.lineTo(7 + sway, -20);
-        c.quadraticCurveTo(7, -4, 11, 12);
-        c.closePath();
-      }, '#6b4226', INK, 1.8);
-      // face hollow
-      ell(ctx, 0, -4, 4.6, 5.6, '#164e63', INK, 1.2);
-      glowEyes(ctx, 0, -5, 2.2, 1.2, '#a5f3fc');
-      archDoor(ctx, 0, 12, 8, 9, '#292018');
-      canopyBlob(ctx, -15 + sway, -18, 10.5, '#6d28d9');
-      canopyBlob(ctx, 15 + sway, -18, 10.5, '#7c3aed');
-      canopyBlob(ctx, -8 + sway, -28, 11, '#8b5cf6');
-      canopyBlob(ctx, 9 + sway, -28, 10.5, '#a78bfa');
-      canopyBlob(ctx, sway, -22, 12, '#7e22ce');
-      canopyBlob(ctx, -3 + sway, -34, 8.5, '#ede9fe');
-      canopyBlob(ctx, 6 + sway, -33, 7, '#c4b5fd');
-      crescent(ctx, sway, -34, 4.2, '#fef08a', '#a16207');
-      lantern(ctx, -17, -8, time, '#fde68a');
-      lantern(ctx, 17, -8, time + 1.4, '#a5f3fc');
-      // star sparkles in canopy
-      star4(ctx, -10 + sway, -26, 1.8, '#fef9c3', false);
-      star4(ctx, 11 + sway, -24, 1.6, '#fef9c3', false);
-      rr(ctx, -7, 2, 14, 2.6, 1, P.main, INK, 0.9);
-      // orbiting wisp
-      const wx = Math.cos(time * 2.2) * 22;
-      const wy = -16 + Math.sin(time * 2.2) * 6;
-      glow(ctx, wx, wy, 5, '#e0f2fe', 0.5);
-      circ(ctx, wx, wy, 2.4, '#f0f9ff', '#38bdf8', 0.9);
-    }
-    // attack: branch / root arm swings
-    if (atk > 0.02) {
-      const sw = Math.sin(atk * Math.PI);
-      ctx.save();
-      ctx.translate(8, -8);
-      ctx.rotate(-0.9 + sw * 1.5);
-      shape(ctx, (c) => {
-        c.moveTo(0, -2.2);
-        c.quadraticCurveTo(8, -4, 14, -1);
-        c.quadraticCurveTo(8, 3, 0, 2.2);
-        c.closePath();
-      }, '#7c4a24', INK, 1.3);
-      circ(ctx, 15, -0.5, 3.2, '#a78bfa', '#6d28d9', 1.1);
-      ctx.restore();
-    }
-  }
-
-  function crystal(ctx, x, y, s, fill, hi) {
-    poly(ctx, [[x, y - 7 * s], [x + 4 * s, y - 1 * s], [x + 2.4 * s, y + 6 * s], [x - 2.4 * s, y + 6 * s], [x - 4 * s, y - 1 * s]], fill, INK, 1.3);
-    poly(ctx, [[x, y - 7 * s], [x - 4 * s, y - 1 * s], [x - 2.4 * s, y + 6 * s], [x - 0.6 * s, y]], hi, false);
-  }
-
-  function wispFlame(ctx, x, y, time, color) {
-    const f = Math.sin(time * 6 + x) * 1.2;
-    glow(ctx, x, y, 5.5, color, 0.4);
-    shape(ctx, (c) => {
-      c.moveTo(x - 2.4, y + 2);
-      c.quadraticCurveTo(x - 2.6, y - 3, x + f * 0.4, y - 6 - f);
-      c.quadraticCurveTo(x + 2.6, y - 2, x + 2.2, y + 2);
-      c.closePath();
-    }, color, INK, 0.9);
-    circ(ctx, x, y + 0.4, 1.1, '#ecfccb', false);
-  }
-
-  function drawUndeadCitadel(ctx, star, P, time, atk) {
-    const bob = Math.sin(time * 2.4) * 1.2;
-    if (star <= 1) {
-      // ★1 通灵塔城：黑曜石低矮通灵小塔
-      poly(ctx, [[-16, 8], [-12, -2], [12, -2], [16, 8], [0, 12]], '#312e81', INK, 1.6);
-      poly(ctx, [[-12, -2], [0, -16], [12, -2], [0, 2]], '#1e1b4b', INK, 1.6);
-      poly(ctx, [[0, -16], [-12, -2], [0, 2]], '#3730a3', false);
-      rr(ctx, -4, 2, 8, 7, 1, '#0f0a1e', INK, 1.2);
-      // small green rune
-      line(ctx, -5, -4, 0, -2.5, '#4ade80', 1.4);
-      line(ctx, 0, -2.5, 5, -4, '#4ade80', 1.4);
-      crystal(ctx, 0, -18, 0.7, '#4ade80', '#bbf7d0');
-      rr(ctx, -8, 5, 16, 2.2, 1, P.main, false);
-    } else if (star === 2) {
-      // ★2 亡者大厅：悬浮幽绿能量水晶 + 环绕骨刺
-      shadow(ctx, 0, 12, 16, 5, 0.3);
-      ctx.save();
-      ctx.translate(0, bob - 2);
-      for (const ox of [-18, 18]) {
-        poly(ctx, [[ox, -14], [ox - 3.2, -4], [ox, 4], [ox + 3.2, -4]], '#e7e5e4', INK, 1.3);
-        line(ctx, ox, -12, ox, 2, '#a8a29e', 0.8);
-      }
-      poly(ctx, [[0, -22], [15, 2], [0, 8], [-15, 2]], '#1e1b4b', INK, 1.7);
-      poly(ctx, [[0, -22], [-15, 2], [0, 8]], '#312e81', INK, 1.4);
-      line(ctx, -9, -4, 0, -1.5, '#4ade80', 1.6);
-      line(ctx, 0, -1.5, 9, -4, '#4ade80', 1.6);
-      line(ctx, -6, -11, 0, -9, '#86efac', 1.4);
-      line(ctx, 0, -9, 6, -11, '#86efac', 1.4);
-      glow(ctx, 0, -28, 9, '#4ade80', 0.4);
-      crystal(ctx, 0, -28 - bob * 0.4, 1.05, '#4ade80', '#dcfce7');
-      rr(ctx, -7, 3, 14, 2.2, 1, P.main, false);
-      ctx.restore();
-    } else {
-      // ★3 黑色城堡：大坟场冰霜黑曜尖塔 + 环绕鬼火与亡灵符文
-      // graveyard stones
-      rr(ctx, -24, 4, 6, 8, 2, '#78716c', INK, 1.2);
-      rr(ctx, 18, 5, 6, 7, 2, '#a8a29e', INK, 1.2);
-      line(ctx, -21, 6, -21, 10, '#44403c', 0.9);
-      line(ctx, -23, 8, -19, 8, '#44403c', 0.9);
-      ctx.save();
-      ctx.translate(0, bob - 1);
-      // side frost spires
-      poly(ctx, [[-18, 6], [-15, -18], [-12, 6]], '#1e1b4b', INK, 1.4);
-      poly(ctx, [[18, 6], [15, -18], [12, 6]], '#1e1b4b', INK, 1.4);
-      poly(ctx, [[-15, -18], [-17, -12], [-13.4, -12]], '#bae6fd', INK, 0.9);
-      poly(ctx, [[15, -18], [13.4, -12], [17, -12]], '#bae6fd', INK, 0.9);
-      // main spire
-      poly(ctx, [[0, -36], [14, 4], [0, 10], [-14, 4]], '#0f0a2e', INK, 1.8);
-      poly(ctx, [[0, -36], [-14, 4], [0, 10]], '#1e1b4b', INK, 1.4);
-      // frost cap
-      poly(ctx, [[0, -36], [5, -26], [0, -23], [-5, -26]], '#e0f2fe', INK, 1.1);
-      // ice runes
-      line(ctx, -8, -8, 0, -5, '#7dd3fc', 1.7);
-      line(ctx, 0, -5, 8, -8, '#7dd3fc', 1.7);
-      line(ctx, -6, -16, 0, -14, '#4ade80', 1.5);
-      line(ctx, 0, -14, 6, -16, '#4ade80', 1.5);
-      archDoor(ctx, 0, 8, 7, 9, '#052e16');
-      glow(ctx, 0, -40, 8, '#67e8f9', 0.35);
-      crystal(ctx, 0, -40, 0.85, '#67e8f9', '#f0f9ff');
-      rr(ctx, -8, 4, 16, 2.2, 1, P.main, false);
-      ctx.restore();
-      // orbiting ghost flames
       for (let i = 0; i < 3; i++) {
-        const a = time * 1.7 + i * TAU / 3;
-        const gx = Math.cos(a) * 22;
-        const gy = -6 + Math.sin(a) * 7;
-        wispFlame(ctx, gx, gy, time + i, i === 1 ? '#86efac' : '#4ade80');
+        const k = .83 + i * .07;
+        at(-6 + i * 4, -4 + 3 * i, -k, .14 - i * .14, leg, k);
+        at(2 + i * 2, -4 + 3 * i, k, -.22 + i * .16, leg);
       }
-      // floating rune
-      const rx = Math.cos(time * 1.3) * 10;
-      star4(ctx, rx, -20 + Math.sin(time * 2) * 1.5, 2.2, '#bbf7d0', false);
+      path('M-14 -5 Q-12 -16 -2 -13 Q9 -12 6 -2 L1 3 -9 2Z', purple);
+      path('M-11 -7 Q-9 -14 -3 -12 Q2 -11 1 -6 L-4 -3 -9 -3Z', '#11af87', .95);
+      tint('M-9 -8 Q-7 -12 -3 -11 L-1 -8 -5 -5Z', mint);
+      glow(-5, -8, 5.5, mint); oval(-7, -9, 1.6, .83, white);
+      path('M-13 -6 L-5 -2 4 -7 6 -3 -4 2 -11 0Z', cloth);
+      gem(-5, -1, .85);
+      at(8 + hit * 2, -3, 1, .08, () => {
+        path('M-7 0 Q-6 -7 1 -6 L7 -2 6 2 1 5 -5 4Z', obsidian);
+        path('M-2 2 L1 2 3 7 -1 5Z M4 1 L6 1 7 5 4 4Z', bone, .85);
+        for (let i = -1; i <= 2; i++) oval(i * 2.35, i % 2 ? -1.8 : -.4, 1, 1.2, mint, .6);
+        charge(5, 2, mint);
+      });
     }
-    if (atk > 0.2) {
-      ctx.save();
-      ctx.globalAlpha = atk;
-      line(ctx, 0, -20, 18, -26, '#67e8f9', 1.6);
-      ctx.restore();
+    function abom() {
+      for (let i = 0; i < 4; i++) glow(-12 + 7 * i, 3 - 3 * sin(time * 3 + i), 6, '#7bfa39');
+      shoe(-7, 7, 1.13); shoe(6, 6, 1.1);
+      path('M-12 2 C-18 -9 -8 -16 2 -15 Q12 -16 13 -5 Q17 6 4 7 Q-7 9 -12 2Z',
+        grad(-14, 6, '#e4f4af', '#a3bd74', '#59816a'));
+      path('M-12 -3 Q-1 5 12 1 L10 6 3 8 -6 6 -10 8Z', cloth);
+      line('M-11 -2 Q1 6 12 2', trim, 1.12);
+      line('M-7 -11 Q-4 -3 9 -1 M-6 -6 L-3 -9 M-3 -4 L0 -7 M0 -2 L2 -5 M4 -1 L5 -4 M7 0 L8 -3', '#552837', 1.05);
+      path('M-6 -12 Q-6 -20 1 -20 Q9 -20 7 -12 L8 -10 2 -8 -4 -9Z', dead);
+      path('M-2 -15 L2 -14 0 -13Z M4 -14 L6 -16 6 -14Z M-2 -12 L7 -12 4 -9 -1 -10Z', ink, .7);
+      tint('M0 -12 L1 -10 2 -12 3 -10 5 -12Z', white);
+      plate(-11, -9, .83, -.42, true);
+      fist(-14, -3, 1.3, dead);
+      for (let i = 0; i < 4; i++) oval(-15 - sin(i), -3 + i * 2, 1, 1.5, null, 1, '#34303a', i % 2 ? .8 : -.4);
+      path('M-15 2 Q-16 9 -19 5 L-17 5 -20 1 Q-25 10 -16 9 L-13 6 -13 2Z', silver, 1);
+      at(13 - hit, -5, 1 - .29 * hit, .13 + 1.36 * hit, () => {
+        path('M-1 5 L-1 -13 1 -13 1 5Z', wood);
+        path('M-2 -15 L6 -17 8 -5 0 -6 -2 -8Z', silver);
+        tint('M3 -15 L6 -16 7 -6 5 -7 4 -11 3 -9Z', '#b9242a');
+        line('M-1 -14 L5 -16', white); charge(5, -12, '#ff5535');
+      });
+      fist(13, -5, 1.27, dead);
     }
-  }
-
-  const CITADELS = {
-    human: drawHumanCitadel,
-    orc: drawOrcCitadel,
-    nightelf: drawNightElfCitadel,
-    undead: drawUndeadCitadel
-  };
-
-
-  // =====================================================================
-  // HUMAN
-  // =====================================================================
-
-  function drawHumanMine(ctx, P, time, atk, star) {
-    // rock mound
-    shape(ctx, (c) => {
-      c.moveTo(-18, 8);
-      c.quadraticCurveTo(-17, -10, -4, -14);
-      c.quadraticCurveTo(8, -16, 14, -6);
-      c.lineTo(16, 8);
-      c.closePath();
-    }, '#78716c', INK, 1.6);
-    shape(ctx, (c) => {
-      c.moveTo(-14, 2);
-      c.quadraticCurveTo(-12, -9, -3, -11);
-      c.quadraticCurveTo(-8, -4, -10, 4);
-      c.closePath();
-    }, '#a8a29e', false);
-    // tunnel
-    archDoor(ctx, -3, 8, 13, 14, '#1c1917');
-    glow(ctx, -3, 2, 5, '#facc15', 0.35);
-    goldOre(ctx, -4, 3, 0.8);
-    // timber frame
-    rr(ctx, -12, -6, 3.2, 14, 0.6, '#92400e', INK, 1.2);
-    rr(ctx, 3.2, -6, 3.2, 14, 0.6, '#92400e', INK, 1.2);
-    rr(ctx, -13.5, -9, 21, 3.6, 0.8, '#b45309', INK, 1.3);
-    // gold sign
-    rr(ctx, -8, -13.5, 10, 4.2, 1, '#facc15', INK, 1.0);
-    // ore cart
-    rr(ctx, -16, 3, 11, 6, 1.4, '#78350f', INK, 1.3);
-    goldOre(ctx, -13, 2.2, 0.75);
-    goldOre(ctx, -8.5, 1.6, 0.85);
-    circ(ctx, -13.5, 9, 1.8, '#44403c', INK, 1.0);
-    circ(ctx, -8, 9, 1.8, '#44403c', INK, 1.0);
-    // peasant
-    rr(ctx, 8, -2, 8, 9, 2.4, P.main, INK, 1.4);
-    circ(ctx, 12, -6.2, 4.2, '#fed7aa', INK, 1.4);
-    circ(ctx, 10.6, -6.4, 0.7, INK, false);
-    circ(ctx, 13.4, -6.4, 0.7, INK, false);
-    // straw hat
-    ell(ctx, 12, -9, 5.4, 1.8, '#fde68a', INK, 1.1);
-    shape(ctx, (c) => { c.moveTo(8.6, -9.2); c.quadraticCurveTo(12, -14.5, 15.4, -9.2); c.closePath(); }, '#facc15', INK, 1.1);
-    boots(ctx, 10, 14.2, 9.2, '#78350f', 3.4);
-    drawPick(ctx, 9, -1, pickSwing(time, atk) - 0.4, 11);
-    drawStar2Glint(ctx, star, time, -10, -12);
-  }
-
-  function drawFootman(ctx, P, time, atk, star) {
-    const sw = atk;
-    cape(ctx, P, -1, -8, 9, 15, Math.sin(time * 3) * 0.8);
-    boots(ctx, -3.4, 3.6, 9, '#44403c', 4.4);
-    // body armor
-    rr(ctx, -7, -6, 14, 13, 3.5, '#cbd5e1', INK, 1.6);
-    rr(ctx, -3.2, -5, 6.4, 11, 1.5, P.main, INK, 1.0);
-    // gold belt
-    rr(ctx, -6.5, 3.2, 13, 2.2, 0.6, '#facc15', INK, 0.9);
-    // shoulders
-    ell(ctx, -7.2, -5, 3.6, 2.6, star >= 2 ? '#facc15' : '#94a3b8', INK, 1.2);
-    ell(ctx, 7.2, -5, 3.6, 2.6, star >= 2 ? '#facc15' : '#94a3b8', INK, 1.2);
-    // head + helm
-    circ(ctx, 0, -11.5, 6.3, '#e2e8f0', INK, 1.6);
-    rr(ctx, -5.2, -12.6, 10.4, 2.4, 0.8, '#0f172a', false);
-    circ(ctx, -2.2, -11.5, 0.8, '#fde68a', false);
-    circ(ctx, 2.2, -11.5, 0.8, '#fde68a', false);
-    // nose guard
-    line(ctx, 0, -12.4, 0, -8.2, '#94a3b8', 1.2);
-    // plume
-    shape(ctx, (c) => {
-      c.moveTo(-1, -17);
-      c.quadraticCurveTo(2, -25, 8, -20);
-      c.quadraticCurveTo(4, -18.5, 1.5, -16.6);
-      c.closePath();
-    }, P.light, INK, 1.3);
-    // square lion shield
-    ctx.save();
-    ctx.translate(-9.5 - sw * 2.2, 0.5);
-    rr(ctx, -5.2, -7, 10.4, 13, 1.6, P.main, INK, 1.5);
-    rr(ctx, -4, -5.8, 8, 10.4, 1.2, P.dark, false);
-    lionCrest(ctx, 0, -0.6, 3.3);
-    if (star >= 2) rr(ctx, -5.2, -7, 10.4, 13, 1.6, null, '#facc15', 1.1);
-    ctx.restore();
-    // sword
-    ctx.save();
-    ctx.translate(8, -1);
-    ctx.rotate(-0.55 - sw * 1.15);
-    rr(ctx, -1.3, -16, 2.6, 15, 0.6, star >= 3 ? '#fef9c3' : '#e2e8f0', INK, 1.2);
-    poly(ctx, [[-1.3, -16], [0, -19], [1.3, -16]], '#f8fafc', INK, 1.0);
-    line(ctx, -3.4, -1.2, 3.4, -1.2, '#facc15', 2.0);
-    rr(ctx, -1, 0, 2, 4, 0.6, '#78350f', INK, 0.9);
-    if (star >= 3) glow(ctx, 0, -10, 6, '#fde047', 0.35);
-    ctx.restore();
-  }
-
-  function drawRifleman(ctx, P, time, atk, star) {
-    // stout dwarf
-    boots(ctx, -4, 4.5, 9, '#44403c', 5);
-    // body
-    ell(ctx, 0, 1, 9, 7.5, '#a16207', INK, 1.6);
-    rr(ctx, -6, -3, 12, 8, 2.5, P.main, INK, 1.2);
-    // belt buckle
-    rr(ctx, -2, 2.5, 4, 2.4, 0.6, '#facc15', INK, 0.8);
-    // head
-    circ(ctx, -0.5, -8, 6.4, '#fdba74', INK, 1.5);
-    // big brown beard
-    shape(ctx, (c) => {
-      c.moveTo(-6.2, -8);
-      c.quadraticCurveTo(-7.5, 1, -1, 4.5);
-      c.quadraticCurveTo(6.5, 2, 5.6, -7.5);
-      c.quadraticCurveTo(2, -4.5, -0.5, -5);
-      c.quadraticCurveTo(-3, -4.2, -6.2, -8);
-      c.closePath();
-    }, '#78350f', INK, 1.4);
-    curve(ctx, -3.5, -3, -2, 1, -1.5, 3, '#92400e', 0.9);
-    curve(ctx, 2.5, -3, 2, 1, 1.2, 3.2, '#92400e', 0.9);
-    // eyes
-    circ(ctx, -2.6, -9.2, 0.9, INK, false);
-    circ(ctx, 1.8, -9.2, 0.9, INK, false);
-    // hood
-    shape(ctx, (c) => {
-      c.moveTo(-6.6, -9);
-      c.quadraticCurveTo(-6, -16.5, 0, -16.8);
-      c.quadraticCurveTo(6.5, -16, 6.2, -8.5);
-      c.quadraticCurveTo(3, -12, -0.5, -12.2);
-      c.quadraticCurveTo(-4, -12, -6.6, -9);
-      c.closePath();
-    }, P.dark, INK, 1.4);
-    // goggles on hood
-    circ(ctx, -2.4, -13.2, 2.1, '#fde68a', INK, 1.0);
-    circ(ctx, 2.2, -13.2, 2.1, '#bae6fd', INK, 1.0);
-    line(ctx, -0.3, -13.2, 0.2, -13.2, INK, 1.0);
-    // rifle
-    ctx.save();
-    ctx.translate(2, -2);
-    ctx.rotate(-0.18 - atk * 0.12);
-    rr(ctx, -2, -1.6, 8, 3.4, 1, '#78350f', INK, 1.2);
-    rr(ctx, 5, -1.3, 16, 2.5, 0.8, '#57534e', INK, 1.2);
-    rr(ctx, 18, -1.8, 3.2, 3.4, 0.6, '#a8a29e', INK, 1.0);
-    // flintlock
-    circ(ctx, 4, 1.6, 1.5, '#facc15', INK, 0.8);
-    if (star >= 3) glow(ctx, 20, 0, 5, '#fde047', 0.3);
-    muzzleFlash(ctx, 23, -0.2, 1, atk);
-    ctx.restore();
-  }
-
-  function drawHumanTower(ctx, P, time, atk, star) {
-    // holy circle on ground
-    ctx.save();
-    ctx.globalAlpha = 0.75;
-    ell(ctx, 0, 8.5, 16, 5.4, 'rgba(250,204,21,0.18)', '#facc15', 1.4);
-    ctx.restore();
-    const runeA = time * 0.8;
-    for (let i = 0; i < 4; i++) {
-      const a = runeA + i * Math.PI / 2;
-      star4(ctx, Math.cos(a) * 14, 8.5 + Math.sin(a) * 4.4, 1.5, '#fef08a', false);
+    function wagon() {
+      wheel(-11, -1, .82); wheel(11, -3, .84);
+      path('M-18 -13 L-11 -8 8 -12 16 -16 15 -1 -12 4Z', obsidian);
+      skull(-10, -10, .72, -.45); skull(-3, -14, .74, .13); skull(1, -8, .77, .5);
+      at(10 + hit * 3, -9 - hit * 7, 1, .22 + hit * 1.6, () => {
+        path('M-5 -6 Q-7 0 -5 6 L5 6 Q7 0 5 -6Z', purple);
+        line('M-5 -2 L5 -2 M-5 3 L5 3', '#a89eb5', 1.7);
+        oval(0, -6, 5.5, 2.3, '#adff38', 1);
+        tint('M-3 -6 L-1 -6 -2 0Z M1 -6 L3 -6 2 -2Z', '#b4ff48');
+        for (let i = 0; i < 3; i++) oval(i * 3 - 3, -9 - 2 * sin(time * 4 + i * 3), 1.1, 1.25, '#b6fa33', .5);
+        charge(0, -6, mint, .58);
+      });
+      path('M-18 -9 L-3 -4 17 -8 15 1 -1 5 -16 1Z', cloth);
+      path('M-17 -8 L-20 -15 -13 -7 -7 -5 -9 -11 -3 -4 4 -5 5 -11 8 -6 15 -8 19 -14 17 -5 -1 -1Z', iron);
+      wheel(-11, 3, .96, purple, true); wheel(10, 3, .99, purple, true);
+      skull(-1, 0, .55);
     }
-    // stone base, oblique: front + right side
-    poly(ctx, [[-11, 8], [-11, -8], [8, -8], [8, 8]], '#cbd5e1', INK, 1.6);
-    poly(ctx, [[8, -8], [13, -11], [13, 5], [8, 8]], '#94a3b8', INK, 1.5);
-    // top slab
-    poly(ctx, [[-11, -8], [-6, -11], [13, -11], [8, -8]], '#e2e8f0', INK, 1.4);
-    // door
-    archDoor(ctx, -2, 8, 6, 8, '#44403c');
-    // upper watch room
-    rr(ctx, -9, -20, 18, 11, 1.5, '#e2e8f0', INK, 1.6);
-    poly(ctx, [[9, -20], [13, -22.5], [13, -12], [9, -9]], '#cbd5e1', INK, 1.3);
-    // arrow slit with arrow
-    rr(ctx, -2, -18, 4, 6.5, 1, '#1c1917', INK, 1.0);
-    if (atk > 0.1) {
-      line(ctx, 0, -15, 8 + atk * 8, -18 - atk * 2, '#fde68a', 1.4);
+    function skeleton() {
+      line('M-8 8 L-4 2 1 -1 6 1 7 7 M-6 -6 L11 -4 M0 -9 L0 0', ink, 4);
+      line('M-8 8 L-4 2 1 -1 6 1 7 7 M-6 -6 L11 -4 M0 -9 L0 0', bone, 2);
+      shoe(-7, 7, .72, -.2, bone); shoe(7, 7, .68, -.1, bone);
+      for (let i = 0; i < 3; i++) at(0, i * 2 - 7, 1 - i * .08, 0, () => {
+        line('M-4 0 Q0 3 4 0', ink, 2.65); line('M-4 0 Q0 3 4 0', bone, 1.56);
+      });
+      at(10 - hit, -3, 1 - .16 * hit, .47 + 1.18 * hit, () => {
+        path('M0 -17 L2 -14 2 -11 0 -10 2 -9 2 -3 -2 -3 -2 -8 -1 -9 -2 -11Z', silver);
+        tint('M-1 -12 L0 -14 0 -6 1 -5 -1 -4Z', '#aa4926');
+        line('M-4 -3 L4 -3', '#a75a32', 2);
+        fist(0, 0, .77, bone); charge(0, -12);
+      });
+      skull(0, -12, 1.02);
+      path('M-6 -16 Q1 -20 6 -16 L6 -14 Q1 -16 -6 -13 L-11 -10 -9 -14Z', cloth);
+      if (elite) plume(-2, -17, .72);
+      plate(-5, -6, .59, -.56);
+      at(-9, 0, 1, -.24, () => {
+        path('M-5 -5 Q0 -10 6 -5 L3 -1 7 0 Q7 8 -1 7 L-2 5 -4 6 Q-9 2 -5 -5Z', cloth, 1.5);
+        line('M-5 -3 Q-1 -8 4 -5 L2 -1 5 1 Q4 6 0 6 M-6 0 L-4 3', veteran ? trim : '#c58e62', 1.26);
+        gem(-1, 0, 1.2, mint);
+      });
     }
-    // gold roof
-    poly(ctx, [[-12, -20], [0, -31], [12, -20]], '#facc15', INK, 1.6);
-    poly(ctx, [[0, -31], [12, -20], [15, -22.5], [3, -32.5]], '#f59e0b', INK, 1.3);
-    shape(ctx, (c) => { c.moveTo(-7, -21); c.lineTo(-1, -28); c.lineTo(1, -21); c.closePath(); }, '#fef08a', false);
-    line(ctx, 0, -31, 0, -35, '#b45309', 1.3);
-    flag(ctx, 0, -34, 1, P, time, 7);
-    // team band
-    rr(ctx, -9, -12, 18, 2.4, 0.6, P.main, INK, 0.9);
-    drawStar2Glint(ctx, star, time, 8, -24);
-  }
 
-  function drawMortar(ctx, P, time, atk, star) {
-    // carriage
-    rr(ctx, -16, 1, 26, 6, 1.5, '#92400e', INK, 1.5);
-    wheel(ctx, -10, 7, 5.2, '#78350f', '#facc15');
-    wheel(ctx, 6, 7, 5.2, '#78350f', '#facc15');
-    // brass mortar tube, angled up-right
-    ctx.save();
-    ctx.translate(-4, 0);
-    ctx.rotate(-0.95 - atk * 0.18);
-    rr(ctx, -4.5, -16, 9, 17, 2.2, '#d97706', INK, 1.6);
-    rr(ctx, -3, -15, 3, 14, 1, '#fbbf24', false);
-    ell(ctx, 0, -16, 5.2, 2.4, '#78350f', INK, 1.3);
-    ell(ctx, 0, -16, 3.2, 1.3, '#1c1917', false);
-    // bands
-    rr(ctx, -4.8, -10, 9.6, 2, 0.5, '#facc15', INK, 0.9);
-    rr(ctx, -4.8, -4, 9.6, 2, 0.5, '#facc15', INK, 0.9);
-    if (atk > 0.2) {
-      ctx.save();
-      ctx.globalAlpha = atk;
-      glow(ctx, 0, -20, 7, '#fb923c', 0.5);
-      star4(ctx, 0, -21, 5, '#fde047', '#ea580c');
-      ctx.restore();
+    // Worksites and towers.
+    function ore(x, y, s) {
+      at(x, y, s, -.14, () => {
+        path('M-7 2 L-6 -2 -3 -3 -1 -6 3 -5 4 -2 7 -1 7 3 0 5Z', brass);
+        tint('M-6 0 L-4 -2 -2 -1 -3 1Z M-2 -3 L0 -5 3 -4 0 -2Z M1 1 L4 -1 6 0 3 2Z', '#fffb94');
+        line('M-2 3 L-2 0 1 -1 3 3 M0 -2 L3 -4', '#aa5421', .7);
+        glint(0, -4, 1.6 + .5 * pulse);
+      });
     }
-    ctx.restore();
-    // dwarf gunner behind
-    ell(ctx, 12, 1, 5.5, 5, P.main, INK, 1.3);
-    circ(ctx, 12.5, -5.5, 4.3, '#fdba74', INK, 1.3);
-    shape(ctx, (c) => {
-      c.moveTo(8.6, -5);
-      c.quadraticCurveTo(9, 3, 12.5, 4);
-      c.quadraticCurveTo(16.5, 3, 16.4, -5);
-      c.quadraticCurveTo(12.5, -2.5, 8.6, -5);
-      c.closePath();
-    }, '#78350f', INK, 1.2);
-    // helmet
-    shape(ctx, (c) => { c.arc(12.5, -7, 4.4, Math.PI, 0); c.closePath(); }, '#a8a29e', INK, 1.2);
-    // loader dwarf with shell
-    ell(ctx, -15, 2, 4.6, 4.4, '#b45309', INK, 1.2);
-    circ(ctx, -15.5, -3.6, 3.6, '#fdba74', INK, 1.2);
-    shape(ctx, (c) => { c.arc(15.5 * -1, -5, 3.6, Math.PI, 0); }, '#facc15', INK, 1.0);
-    circ(ctx, -11.5, 0.5, 2.6, '#44403c', INK, 1.1);
-    circ(ctx, -11.5, 0.5, 1.1, '#f97316', false);
-    // team pennant
-    flag(ctx, -16, -6, -1, P, time, 6);
-    drawStar2Glint(ctx, star, time, 2, -18);
-  }
-
-  function gryphonWing(ctx, dir, flap, color, hi) {
-    ctx.save();
-    ctx.scale(dir, 1);
-    ctx.rotate(-0.15 - flap * 0.55);
-    shape(ctx, (c) => {
-      c.moveTo(4, -2);
-      c.quadraticCurveTo(12, -14 - flap * 4, 22, -10 - flap * 6);
-      c.quadraticCurveTo(18, -4, 20, 1 - flap * 2);
-      c.quadraticCurveTo(16, -1, 15, 3);
-      c.quadraticCurveTo(11, 0, 9, 4);
-      c.quadraticCurveTo(6, 1, 4, 2);
-      c.closePath();
-    }, color, INK, 1.5);
-    curve(ctx, 8, -3, 14, -8 - flap * 3, 19, -7 - flap * 4, hi, 1.1);
-    ctx.restore();
-  }
-
-  function drawGryphon(ctx, P, time, atk, star) {
-    const hover = Math.sin(time * 3.2) * 1.6;
-    const flap = Math.sin(time * 8);
-    shadow(ctx, 0, 11, 13, 4.2, 0.22);
-    ctx.save();
-    ctx.translate(0, -6 + hover);
-    // far wing
-    gryphonWing(ctx, -1, flap, '#e7e5e4', '#ffffff');
-    // tail
-    shape(ctx, (c) => {
-      c.moveTo(-8, 2);
-      c.quadraticCurveTo(-16, 4, -18, -2);
-      c.quadraticCurveTo(-14, 0, -8, -1);
-      c.closePath();
-    }, '#d6a15c', INK, 1.3);
-    // body
-    ell(ctx, -1, 1, 11, 6.5, '#e8c48a', INK, 1.6);
-    ell(ctx, -2, 3, 7, 3.2, '#f5e6c8', false);
-    // hind legs
-    rr(ctx, -6, 5, 3, 4, 1, '#d6a15c', INK, 1.0);
-    rr(ctx, 1, 5.5, 3, 3.6, 1, '#d6a15c', INK, 1.0);
-    // lion chest
-    ell(ctx, 6, 1, 5, 5, '#f3d7a1', INK, 1.3);
-    // head eagle
-    circ(ctx, 10, -5, 5.2, '#f8fafc', INK, 1.5);
-    // beak
-    poly(ctx, [[14, -6], [19.5, -4.2], [14, -2.4]], '#f59e0b', INK, 1.2);
-    circ(ctx, 11.2, -6, 1.1, '#1d4ed8', false);
-    // crest
-    shape(ctx, (c) => { c.moveTo(8, -9); c.lineTo(6, -14); c.lineTo(10, -10); c.lineTo(11, -14.5); c.lineTo(12.5, -9); c.closePath(); }, '#fde68a', INK, 1.0);
-    // near wing
-    gryphonWing(ctx, 1, flap, '#f8fafc', '#ffffff');
-    // saddle blanket team
-    rr(ctx, -5, -3, 9, 4, 1.2, P.main, INK, 1.1);
-    // rider dwarf
-    rr(ctx, -4, -12, 7.5, 8, 2, P.main, INK, 1.3);
-    circ(ctx, -0.2, -15, 4, '#fdba74', INK, 1.3);
-    shape(ctx, (c) => {
-      c.moveTo(-3.8, -15);
-      c.quadraticCurveTo(-3, -10, -0.2, -9.2);
-      c.quadraticCurveTo(3.2, -10, 3.4, -15);
-      c.closePath();
-    }, '#92400e', INK, 1.1);
-    shape(ctx, (c) => { c.arc(-0.2, -16.2, 4.1, Math.PI, 0); c.closePath(); }, '#cbd5e1', INK, 1.1);
-    // hammer raised
-    ctx.save();
-    ctx.translate(3, -13);
-    ctx.rotate(-0.9 - atk * 0.8);
-    line(ctx, 0, 2, 0, -12, '#78350f', 2.0);
-    rr(ctx, -4.2, -16, 8.4, 5.2, 1, star >= 2 ? '#facc15' : '#94a3b8', INK, 1.2);
-    rr(ctx, -2.6, -15, 2, 3.2, 0.4, '#e2e8f0', false);
-    // blue arcs
-    if (atk > 0.05 || star >= 3) {
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(4, -15);
-      ctx.lineTo(7, -18);
-      ctx.lineTo(5.5, -19);
-      ctx.lineTo(9, -22);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-4, -14);
-      ctx.lineTo(-7, -17);
-      ctx.lineTo(-5.5, -18.5);
-      ctx.lineTo(-8, -21);
-      ctx.stroke();
+    function worker(orc) {
+      at(12, 0, 1, 0, () => {
+        shoe(-3, 7, .59); shoe(2, 6, .6);
+        path('M-5 4 Q-6 -6 0 -6 Q5 -5 5 4 L2 6Z', cloth);
+        if (orc) orcHead(0, -6, .73);
+        else {
+          path('M-5 -7 L4 -8 4 -3 0 -1 -4 -3Z', skin);
+          path('M-6 -7 Q-6 -13 0 -13 Q5 -13 5 -8 L6 -7 0 -6 -7 -6Z', gold);
+          line('M0 -12 L1 -8 M-4 -8 L3 -8', white);
+          oval(-2, -4.8, .65, 1, ink); oval(1, -4.8, .6, .9, ink);
+        }
+        at(-4, 1, 1, -.41 - .7 * sin(time * 4) - hit * .42, () => {
+          line('M0 2 L0 -12', ink, 2.6); line('M0 2 L0 -12', '#e89947', 1.21);
+          path('M-6 -8 Q-2 -15 6 -11 L7 -9 Q0 -12 -6 -8Z', silver, .95);
+          fist(0, 0, .73, orc ? green : skin);
+        });
+      });
     }
-    ctx.restore();
-    ctx.restore();
-  }
-
-  // =====================================================================
-  // ORC
-  // =====================================================================
-
-  function drawOrcMine(ctx, P, time, atk, star) {
-    // rock
-    shape(ctx, (c) => {
-      c.moveTo(-17, 8);
-      c.lineTo(-15, -6);
-      c.lineTo(-6, -12);
-      c.lineTo(6, -11);
-      c.lineTo(13, -4);
-      c.lineTo(15, 8);
-      c.closePath();
-    }, '#57534e', INK, 1.6);
-    archDoor(ctx, -2, 8, 12, 12, '#1c1917');
-    goldOre(ctx, -3, 3, 0.85);
-    goldOre(ctx, 1, 4.5, 0.6);
-    // red hide canopy
-    shape(ctx, (c) => {
-      c.moveTo(-16, -4);
-      c.lineTo(-10, -16);
-      c.lineTo(8, -17);
-      c.lineTo(14, -5);
-      c.quadraticCurveTo(6, -8, 0, -6);
-      c.quadraticCurveTo(-8, -8, -16, -4);
-      c.closePath();
-    }, '#b91c1c', INK, 1.5);
-    poly(ctx, [[-10, -16], [-6, -20], [-4, -15]], '#f5f5f4', INK, 1.0);
-    poly(ctx, [[6, -17], [9, -21], [10, -15.5]], '#f5f5f4', INK, 1.0);
-    // spikes on poles
-    line(ctx, -14, 6, -13, -8, '#78350f', 2);
-    line(ctx, 10, 6, 11, -8, '#78350f', 2);
-    // gold pile
-    goldOre(ctx, -14, 6, 0.9);
-    goldOre(ctx, -11, 7, 0.7);
-    // peon
-    rr(ctx, 8, -1, 8, 8.5, 2, '#4d7c0f', INK, 1.3);
-    rr(ctx, 8.5, -0.5, 7, 3, 1, P.main, false);
-    circ(ctx, 12, -5, 4.3, '#65a30d', INK, 1.3);
-    poly(ctx, [[9.4, -3.6], [8.2, -1.2], [10.6, -3]], '#fef3c7', INK, 0.8);
-    poly(ctx, [[14.4, -3.6], [15.6, -1.2], [13.2, -3]], '#fef3c7', INK, 0.8);
-    circ(ctx, 10.6, -6, 0.7, INK, false);
-    circ(ctx, 13.4, -6, 0.7, INK, false);
-    drawPick(ctx, 8.5, 0, pickSwing(time, atk) + 0.2, 10);
-    drawStar2Glint(ctx, star, time, 0, -18);
-  }
-
-  function drawGrunt(ctx, P, time, atk, star) {
-    boots(ctx, -4.5, 4.5, 9.2, '#44403c', 5.2);
-    // bulky body
-    rr(ctx, -9, -6, 18, 14, 4, '#4d7c0f', INK, 1.7);
-    // chest strap
-    line(ctx, -7, -4, 6, 6, '#78350f', 2.2);
-    rr(ctx, -4, 2, 8, 3, 1, P.main, INK, 1.0);
-    // spiked shoulders
-    for (const dir of [-1, 1]) {
-      ctx.save();
-      ctx.scale(dir, 1);
-      ell(ctx, 9, -5, 5, 3.6, '#292524', INK, 1.4);
-      poly(ctx, [[7, -7], [9.5, -13], [11, -6.5]], '#d6d3d1', INK, 1.1);
-      poly(ctx, [[10.5, -6], [14, -10], [12.5, -4]], '#a8a29e', INK, 1.0);
-      ctx.restore();
+    function pit() {
+      path('M-18 6 L-16 -7 -10 -14 2 -16 11 -10 15 5 3 8Z', iron);
+      tint('M-15 -7 L-10 -13 0 -15 -6 -8Z M1 -14 L9 -9 3 -8Z', '#8ba0b2');
+      path('M-13 5 L-11 -7 -5 -11 2 -7 4 5Z', '#221322');
+      glow(-5, 0, 5, '#ffa01c');
     }
-    // head
-    ell(ctx, 0, -11, 7, 6.2, '#65a30d', INK, 1.6);
-    // brow
-    line(ctx, -4.5, -13, -1.5, -12, INK, 1.2);
-    line(ctx, 4.5, -13, 1.5, -12, INK, 1.2);
-    circ(ctx, -2.8, -11.4, 1.1, '#fef08a', false);
-    circ(ctx, 2.8, -11.4, 1.1, '#fef08a', false);
-    circ(ctx, -2.6, -11.3, 0.5, INK, false);
-    circ(ctx, 3.0, -11.3, 0.5, INK, false);
-    // tusks
-    poly(ctx, [[-4.2, -8], [-5.6, -3.2], [-2.4, -7.2]], '#fef3c7', INK, 1.0);
-    poly(ctx, [[4.2, -8], [5.6, -3.2], [2.4, -7.2]], '#fef3c7', INK, 1.0);
-    // topknot
-    shape(ctx, (c) => { c.moveTo(-2, -16); c.quadraticCurveTo(0, -21, 3, -16.5); c.closePath(); }, '#1c1917', INK, 1.0);
-    // two-handed crimson axe
-    ctx.save();
-    ctx.translate(9, 0);
-    ctx.rotate(-0.35 - atk * 1.25);
-    line(ctx, 0, 8, 0, -16, '#78350f', 2.3);
-    shape(ctx, (c) => {
-      c.moveTo(0, -16);
-      c.quadraticCurveTo(9, -18, 10, -10);
-      c.quadraticCurveTo(6, -9, 0, -8);
-      c.closePath();
-    }, '#dc2626', INK, 1.3);
-    shape(ctx, (c) => {
-      c.moveTo(0, -16);
-      c.quadraticCurveTo(-8, -18, -9, -10);
-      c.quadraticCurveTo(-5, -9, 0, -8);
-      c.closePath();
-    }, '#b91c1c', INK, 1.3);
-    if (star >= 3) glow(ctx, 0, -13, 7, '#fca5a5', 0.35);
-    ctx.restore();
-  }
-
-  function drawRaider(ctx, P, time, atk, star) {
-    const run = Math.sin(time * 7) * 1.2;
-    // wolf body
-    ell(ctx, -1, 2 + run * 0.2, 13, 6, '#44403c', INK, 1.6);
-    ell(ctx, -2, 4, 8, 3, '#57534e', false);
-    // legs
-    rr(ctx, -10, 5, 3, 5 + run * 0.4, 1, '#292524', INK, 1.1);
-    rr(ctx, -4, 6, 3, 4.4 - run * 0.3, 1, '#292524', INK, 1.1);
-    rr(ctx, 3, 5.5, 3, 4.6 + run * 0.3, 1, '#292524', INK, 1.1);
-    rr(ctx, 8, 5, 3, 5 - run * 0.3, 1, '#1c1917', INK, 1.1);
-    // tail
-    shape(ctx, (c) => {
-      c.moveTo(-12, 0);
-      c.quadraticCurveTo(-20, -2 + run, -18, -8);
-      c.quadraticCurveTo(-15, -3, -11, -1);
-      c.closePath();
-    }, '#292524', INK, 1.3);
-    // wolf head
-    ell(ctx, 12, -2, 6.2, 4.6, '#3f3f46', INK, 1.5);
-    // snout open
-    shape(ctx, (c) => {
-      c.moveTo(15, -3);
-      c.lineTo(21, -1.5 + atk * 1.2);
-      c.lineTo(15.5, 1.5);
-      c.closePath();
-    }, '#27272a', INK, 1.2);
-    poly(ctx, [[16.5, -1], [18.2, 1.6], [17.2, -0.2]], '#fef3c7', false);
-    poly(ctx, [[18.4, -1.4], [19.6, 0.6], [19, -1]], '#fef3c7', false);
-    // ears
-    poly(ctx, [[9, -5], [8, -11], [12, -6]], '#292524', INK, 1.1);
-    poly(ctx, [[13, -6], [15, -11.5], [16, -5.5]], '#292524', INK, 1.1);
-    circ(ctx, 13.5, -3.2, 1.0, '#facc15', false);
-    // saddle
-    rr(ctx, -6, -3, 10, 4, 1, P.main, INK, 1.1);
-    // rider
-    rr(ctx, -4, -12, 8, 9, 2, '#4d7c0f', INK, 1.4);
-    rr(ctx, -3.5, -8, 7, 2.4, 0.6, P.main, false);
-    circ(ctx, 0, -15, 4.6, '#65a30d', INK, 1.4);
-    poly(ctx, [[-2.6, -13], [-3.6, -10], [-1.4, -12.4]], '#fef3c7', INK, 0.8);
-    poly(ctx, [[2.6, -13], [3.6, -10], [1.4, -12.4]], '#fef3c7', INK, 0.8);
-    circ(ctx, -1.6, -15.6, 0.7, INK, false);
-    circ(ctx, 1.6, -15.6, 0.7, INK, false);
-    // saber
-    ctx.save();
-    ctx.translate(5, -10);
-    ctx.rotate(-0.8 - atk * 1.0);
-    shape(ctx, (c) => {
-      c.moveTo(0, 0);
-      c.quadraticCurveTo(3, -8, 1, -14);
-      c.quadraticCurveTo(5, -8, 2.2, 0);
-      c.closePath();
-    }, '#e2e8f0', INK, 1.1);
-    ctx.restore();
-    // net
-    ctx.save();
-    ctx.translate(-8, -9);
-    ctx.rotate(0.4 + atk * 0.8);
-    circ(ctx, 0, 0, 4.2, 'rgba(217,119,6,0.25)', '#d97706', 1.2);
-    line(ctx, -3, -2, 3, 2, '#d97706', 0.8);
-    line(ctx, -3, 2, 3, -2, '#d97706', 0.8);
-    line(ctx, 0, -4, 0, 4, '#d97706', 0.8);
-    ctx.restore();
-  }
-
-  function drawHeadhunter(ctx, P, time, atk, star) {
-    // long legs
-    rr(ctx, -4, 2, 3, 7, 1, '#0f766e', INK, 1.1);
-    rr(ctx, 1.5, 2, 3, 7, 1, '#0f766e', INK, 1.1);
-    boots(ctx, -2.6, 3, 9.4, '#78350f', 4);
-    // slim torso
-    rr(ctx, -5, -8, 10, 12, 3, '#14b8a6', INK, 1.5);
-    rr(ctx, -4.5, -2, 9, 3, 0.8, P.main, INK, 0.9);
-    // arms
-    line(ctx, -4, -5, -8, 0, '#0f766e', 2.4);
-    // head
-    ell(ctx, 0, -13, 5, 5.4, '#2dd4bf', INK, 1.5);
-    // long ears
-    poly(ctx, [[-4.5, -14], [-10, -17], [-4, -11.5]], '#2dd4bf', INK, 1.1);
-    poly(ctx, [[4.5, -14], [10, -17], [4, -11.5]], '#2dd4bf', INK, 1.1);
-    circ(ctx, -1.8, -13.4, 0.8, INK, false);
-    circ(ctx, 1.8, -13.4, 0.8, INK, false);
-    // tusks small
-    poly(ctx, [[-2.4, -10], [-3, -7.4], [-1.2, -9.6]], '#fef3c7', INK, 0.8);
-    poly(ctx, [[2.4, -10], [3, -7.4], [1.2, -9.6]], '#fef3c7', INK, 0.8);
-    // tall red mohawk
-    shape(ctx, (c) => {
-      c.moveTo(-2.2, -17);
-      c.quadraticCurveTo(-3.5, -26, 0, -28);
-      c.quadraticCurveTo(4.5, -25, 2.4, -17);
-      c.quadraticCurveTo(0, -18.5, -2.2, -17);
-      c.closePath();
-    }, '#ef4444', INK, 1.3);
-    curve(ctx, 0, -18, 0.6, -23, 0.2, -26.5, '#fca5a5', 1.0);
-    // spear throw
-    ctx.save();
-    ctx.translate(4, -6);
-    ctx.rotate(-0.5 - atk * 0.7);
-    line(ctx, -8, 4, 16, -6, '#a16207', 1.8);
-    poly(ctx, [[16, -6], [21, -8.2], [17.2, -3.6]], '#e7e5e4', INK, 1.0);
-    // feather
-    poly(ctx, [[-6, 3], [-9, 1], [-7, 5]], P.light, INK, 0.8);
-    ctx.restore();
-  }
-
-  function drawTotem(ctx, P, time, atk, star) {
-    // base stones
-    ell(ctx, 0, 8, 12, 3.6, '#78716c', INK, 1.3);
-    // pole
-    rr(ctx, -6, -22, 12, 30, 2, '#92400e', INK, 1.6);
-    rr(ctx, -4.4, -20, 2.2, 26, 1, '#b45309', false);
-    // carved wolf/bull face
-    ell(ctx, 0, -8, 5.2, 4.6, '#a16207', INK, 1.2);
-    // horns
-    shape(ctx, (c) => { c.moveTo(-4, -11); c.quadraticCurveTo(-11, -14, -9, -8); c.quadraticCurveTo(-6, -9, -4, -8); c.closePath(); }, '#fef3c7', INK, 1.1);
-    shape(ctx, (c) => { c.moveTo(4, -11); c.quadraticCurveTo(11, -14, 9, -8); c.quadraticCurveTo(6, -9, 4, -8); c.closePath(); }, '#fef3c7', INK, 1.1);
-    glowEyes(ctx, 0, -9, 2.2, 1.0, '#fde047');
-    poly(ctx, [[-1.6, -6.5], [0, -4.6], [1.6, -6.5]], '#1c1917', false);
-    // lower carving band
-    rr(ctx, -6, 0, 12, 3, 0.6, P.main, INK, 1.0);
-    // feathers and hide
-    shape(ctx, (c) => { c.moveTo(-6, -16); c.quadraticCurveTo(-12, -14, -11, -8); c.quadraticCurveTo(-8, -12, -6, -12); c.closePath(); }, '#f97316', INK, 1.0);
-    shape(ctx, (c) => { c.moveTo(6, -16); c.quadraticCurveTo(12, -13, 10.5, -7); c.quadraticCurveTo(8, -11, 6, -12); c.closePath(); }, '#facc15', INK, 1.0);
-    ell(ctx, 0, -18, 6.5, 2.2, '#78350f', INK, 1.1);
-    // top skull / lightning
-    circ(ctx, 0, -24, 4.2, '#e7e5e4', INK, 1.3);
-    circ(ctx, -1.5, -24.4, 0.9, INK, false);
-    circ(ctx, 1.5, -24.4, 0.9, INK, false);
-    const zap = Math.sin(time * 14) * 1.5;
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-2, -28);
-    ctx.lineTo(1 + zap, -32);
-    ctx.lineTo(-1, -33);
-    ctx.lineTo(2, -38 + zap);
-    ctx.stroke();
-    ctx.strokeStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.moveTo(3, -27);
-    ctx.lineTo(6, -31);
-    ctx.lineTo(4.5, -32);
-    ctx.lineTo(7.5, -36);
-    ctx.stroke();
-    glow(ctx, 0, -33, 6, '#fde047', 0.28 + atk * 0.3);
-    drawStar2Glint(ctx, star, time, 8, -20);
-  }
-
-  function drawCatapult(ctx, P, time, atk, star) {
-    // chassis
-    rr(ctx, -16, 0, 30, 6.5, 1.5, '#78350f', INK, 1.6);
-    rr(ctx, -14, 1.2, 26, 2, 0.6, '#a16207', false);
-    wheel(ctx, -10, 7.2, 5.4, '#44403c', '#a8a29e');
-    wheel(ctx, 9, 7.2, 5.4, '#44403c', '#a8a29e');
-    // iron bands
-    rr(ctx, -15, 2.6, 3, 3.4, 0.4, '#57534e', INK, 0.8);
-    rr(ctx, 10, 2.6, 3, 3.4, 0.4, '#57534e', INK, 0.8);
-    // A frame
-    line(ctx, -6, 1, -1, -12, '#92400e', 2.4);
-    line(ctx, 6, 1, -1, -12, '#92400e', 2.4);
-    // throwing arm
-    ctx.save();
-    ctx.translate(-1, -11);
-    ctx.rotate(-0.85 + atk * 1.35);
-    line(ctx, 0, 6, 0, -16, '#a16207', 2.6);
-    // basket
-    shape(ctx, (c) => {
-      c.moveTo(-4.5, -16);
-      c.lineTo(4.5, -16);
-      c.lineTo(3.2, -20);
-      c.lineTo(-3.2, -20);
-      c.closePath();
-    }, '#78350f', INK, 1.2);
-    // burning rock
-    circ(ctx, 0, -21.5, 3.4, '#44403c', INK, 1.1);
-    glow(ctx, 0, -23, 5, '#f97316', 0.45);
-    shape(ctx, (c) => {
-      c.moveTo(-2, -23);
-      c.quadraticCurveTo(0, -28, 2.2, -23);
-      c.closePath();
-    }, '#fde047', false);
-    // counterweight
-    circ(ctx, 0, 7, 3.2, '#57534e', INK, 1.2);
-    ctx.restore();
-    flag(ctx, -15, -1, -1, P, time, 7);
-    drawStar2Glint(ctx, star, time, 12, -6);
-  }
-
-
-  // =====================================================================
-  // NIGHT ELF
-  // =====================================================================
-
-  function wispOrb(ctx, x, y, time, phase) {
-    const yy = y + Math.sin(time * 3 + phase) * 1.6;
-    glow(ctx, x, yy, 5, '#a5f3fc', 0.45);
-    circ(ctx, x, yy, 2.5, '#ecfeff', '#67e8f9', 0.9);
-    circ(ctx, x - 0.6, yy - 0.6, 0.7, '#ffffff', false);
-  }
-
-  function drawNeMine(ctx, P, time, atk, star) {
-    // living roots
-    curve(ctx, -2, 4, -12, 8, -18, 9, '#6b4226', 3);
-    curve(ctx, 2, 4, 12, 8, 18, 9, '#6b4226', 3);
-    curve(ctx, 0, 6, -4, 10, -8, 11, '#7c4a24', 2);
-    // root mound
-    shape(ctx, (c) => {
-      c.moveTo(-14, 8);
-      c.quadraticCurveTo(-16, -6, -4, -12);
-      c.quadraticCurveTo(10, -14, 14, -2);
-      c.quadraticCurveTo(15, 6, 12, 8);
-      c.closePath();
-    }, '#7c4a24', INK, 1.6);
-    // glowing vines
-    curve(ctx, -12, 4, -10, -6, -2, -10, '#4ade80', 1.6);
-    curve(ctx, 10, 5, 12, -4, 4, -11, '#86efac', 1.5);
-    // gold hollow
-    archDoor(ctx, 0, 8, 12, 12, '#1c1917');
-    glow(ctx, 0, 2, 6, '#facc15', 0.4);
-    goldOre(ctx, -2, 3, 0.9);
-    goldOre(ctx, 3, 4, 0.7);
-    // moon rune
-    crescent(ctx, 0, -8, 3.4, '#fef08a', '#a16207');
-    // leaves on top
-    ell(ctx, -8, -12, 5, 3, '#22c55e', INK, 1.1, -0.4);
-    ell(ctx, 8, -12.5, 5, 3, '#4ade80', INK, 1.1, 0.4);
-    // team band
-    rr(ctx, -6, 5.5, 12, 2, 0.6, P.main, false);
-    // orbiting wisps
-    for (let i = 0; i < 3; i++) {
-      const a = time * 1.8 + i * TAU / 3;
-      wispOrb(ctx, Math.cos(a) * 16, -6 + Math.sin(a) * 6, time, i);
+    function humanMine() {
+      pit(); flag(2, -14.3, .77, 11);
+      path('M-16 4 L-14 -11 5 -10 7 4 3 4 1 -7 -10 -7 -12 5Z', wood);
+      line('M-13 -8 L-14 3 M-12 -10 L4 -9 M3 -7 L5 2', '#fdba69');
+      if (veteran) path('M-17 -9 L-6 -16 6 -10 6 -8 -6 -12 -17 -7Z', gold);
+      if (elite) { gem(-6, -13, 1.14, ice); charge(-6, -13, ice); }
+      ore(-8, 0, .97);
+      path('M-17 0 L-5 2 1 0 -1 6 -6 8 -16 6Z', cloth);
+      line('M-16 1 L-5 3 0 1 M-6 3 L-6 7', trim, 1);
+      wheel(-13, 7, .43); wheel(-4, 7, .44);
+      worker(false);
     }
-    drawStar2Glint(ctx, star, time, 10, -14);
-  }
-
-  function drawTreant(ctx, P, time, atk, star) {
-    const sw = atk;
-    // root feet
-    curve(ctx, -4, 5, -8, 8, -11, 9, '#6b4226', 2.6);
-    curve(ctx, 4, 5, 8, 8, 11, 9, '#6b4226', 2.6);
-    rr(ctx, -5, 4, 3.4, 5, 1, '#6b4226', INK, 1.1);
-    rr(ctx, 2, 4, 3.4, 5, 1, '#6b4226', INK, 1.1);
-    // stout bark body
-    shape(ctx, (c) => {
-      c.moveTo(-10, 6);
-      c.quadraticCurveTo(-12, -6, -8, -12);
-      c.lineTo(8, -12);
-      c.quadraticCurveTo(12, -6, 10, 6);
-      c.closePath();
-    }, '#8b5a2b', INK, 1.7);
-    curve(ctx, -4, -8, -5, -1, -3, 5, '#6b4226', 1.1);
-    curve(ctx, 4, -7, 5, 0, 3, 5, '#6b4226', 1.1);
-    // team sash
-    rr(ctx, -8, 0, 16, 2.6, 0.8, P.main, INK, 0.9);
-    // face
-    glowEyes(ctx, 0, -6, 3, 1.4, '#4ade80');
-    curve(ctx, -2.5, -2, 0, -0.4, 2.5, -2, INK, 1.1);
-    // leaf crown
-    ell(ctx, -7, -14, 5.5, 3.4, '#22c55e', INK, 1.2, -0.5);
-    ell(ctx, 7, -14, 5.5, 3.4, '#16a34a', INK, 1.2, 0.5);
-    ell(ctx, 0, -16.5, 6, 4, '#4ade80', INK, 1.2);
-    ell(ctx, -1.5, -17.5, 2.2, 1.4, '#bbf7d0', false);
-    // root fists
-    ctx.save();
-    ctx.translate(-11, -2);
-    ctx.rotate(-0.3 - sw * 0.9);
-    ell(ctx, -2, 2, 4.2, 3.6, '#7c4a24', INK, 1.3);
-    curve(ctx, 1, 0, -2, -4, 2, -1, '#6b4226', 1.4);
-    ctx.restore();
-    ctx.save();
-    ctx.translate(11, -1);
-    ctx.rotate(0.2 + sw * 1.1);
-    ell(ctx, 3, 1, 4.6, 4, '#7c4a24', INK, 1.3);
-    ctx.restore();
-    drawStar2Glint(ctx, star, time, 9, -16);
-  }
-
-  function drawArcher(ctx, P, time, atk, star) {
-    cape(ctx, P, -2, -8, 7, 13, Math.sin(time * 3.2) * 0.7);
-    boots(ctx, -3, 3.2, 9, '#4c1d95', 3.8);
-    // slim body
-    rr(ctx, -5, -6, 10, 12, 3, '#7c3aed', INK, 1.5);
-    rr(ctx, -4, -1, 8, 2.4, 0.6, P.main, false);
-    // head
-    circ(ctx, 0.5, -11, 5.2, '#a78bfa', INK, 1.5);
-    // long ears
-    poly(ctx, [[-4, -12], [-12, -16], [-4.5, -9]], '#a78bfa', INK, 1.1);
-    poly(ctx, [[5, -12], [13, -16.5], [5.5, -9]], '#a78bfa', INK, 1.1);
-    // silver hair
-    shape(ctx, (c) => {
-      c.moveTo(-4.5, -13);
-      c.quadraticCurveTo(-7, -6, -5, -1);
-      c.quadraticCurveTo(-3, -6, -2, -12);
-      c.closePath();
-    }, '#e2e8f0', INK, 1.0);
-    // hood
-    shape(ctx, (c) => {
-      c.moveTo(-5.4, -12);
-      c.quadraticCurveTo(-4, -19, 1, -19.2);
-      c.quadraticCurveTo(6.5, -18, 5.6, -11.5);
-      c.quadraticCurveTo(2, -15, -1, -14.6);
-      c.quadraticCurveTo(-3.5, -14, -5.4, -12);
-      c.closePath();
-    }, '#5b21b6', INK, 1.3);
-    eyes(ctx, 0.6, -11, 1.8, 1.15, '#1e1b4b');
-    // moon bow
-    ctx.save();
-    ctx.translate(8, -4);
-    const pull = atk * 3;
-    shape(ctx, (c) => {
-      c.arc(0, 0, 11, -Math.PI * 0.62, Math.PI * 0.62);
-      c.arc(2.2, 0, 8.6, Math.PI * 0.55, -Math.PI * 0.55, true);
-      c.closePath();
-    }, '#e0f2fe', '#38bdf8', 1.2);
-    line(ctx, 0 + Math.cos(-Math.PI * 0.62) * 11, Math.sin(-Math.PI * 0.62) * 11, -3 - pull, 0, '#f8fafc', 0.9);
-    line(ctx, -3 - pull, 0, 0 + Math.cos(Math.PI * 0.62) * 11, Math.sin(Math.PI * 0.62) * 11, '#f8fafc', 0.9);
-    if (atk > 0.05) line(ctx, -3 - pull, 0, 10, 0, '#fde68a', 1.2);
-    glow(ctx, 1, 0, 6, '#bae6fd', 0.22);
-    ctx.restore();
-    drawStar2Glint(ctx, star, time, -8, -16);
-  }
-
-  function drawHuntress(ctx, P, time, atk, star) {
-    const gait = Math.sin(time * 6) * 0.8;
-    // panther body
-    ell(ctx, -1, 2, 13, 5.4, '#1c1917', INK, 1.6);
-    ell(ctx, 0, 3.4, 8, 2.4, '#292524', false);
-    // legs
-    rr(ctx, -10, 5, 2.8, 4.6 + gait * 0.4, 1, '#1c1917', INK, 1.0);
-    rr(ctx, -4, 5.5, 2.6, 4.2 - gait * 0.3, 1, '#0c0a09', INK, 1.0);
-    rr(ctx, 3, 5.4, 2.6, 4.2 + gait * 0.3, 1, '#1c1917', INK, 1.0);
-    rr(ctx, 8, 5, 2.8, 4.6 - gait * 0.3, 1, '#0c0a09', INK, 1.0);
-    // tail
-    shape(ctx, (c) => {
-      c.moveTo(-12, 0);
-      c.quadraticCurveTo(-20, -1, -18, -8 + gait);
-      c.quadraticCurveTo(-16, -3, -12, -1);
-      c.closePath();
-    }, '#1c1917', INK, 1.2);
-    // head
-    ell(ctx, 12, -1, 5.4, 4.2, '#1c1917', INK, 1.4);
-    poly(ctx, [[9, -4], [8.5, -9], [12, -5]], '#1c1917', INK, 1.0);
-    poly(ctx, [[13.5, -4.5], [16, -9], [16.5, -4]], '#1c1917', INK, 1.0);
-    glowEyes(ctx, 13.2, -1.6, 1.7, 0.9, '#facc15');
-    poly(ctx, [[16.5, -0.4], [19, 0.4], [16.2, 1.2]], '#44403c', INK, 0.8);
-    // saddle
-    rr(ctx, -5, -2.5, 9, 3.2, 1, P.main, INK, 1.0);
-    // rider
-    rr(ctx, -3.5, -12, 7.5, 9, 2, '#7c3aed', INK, 1.3);
-    circ(ctx, 0.4, -15, 4.2, '#a78bfa', INK, 1.3);
-    poly(ctx, [[-3, -16], [-9, -19], [-3.2, -13.5]], '#a78bfa', INK, 1.0);
-    poly(ctx, [[3.6, -16], [9.5, -19.5], [4, -13.5]], '#a78bfa', INK, 1.0);
-    shape(ctx, (c) => {
-      c.moveTo(-3.6, -16.5);
-      c.quadraticCurveTo(-1, -21, 3, -17);
-      c.quadraticCurveTo(0, -18.4, -3.6, -16.5);
-      c.closePath();
-    }, '#e2e8f0', INK, 1.0);
-    eyes(ctx, 0.5, -15, 1.5, 0.9, '#1e1b4b');
-    // triple moon glaive
-    ctx.save();
-    ctx.translate(7, -12);
-    ctx.rotate(time * (atk > 0.05 ? 8 : 1.6));
-    for (let i = 0; i < 3; i++) {
-      ctx.save();
-      ctx.rotate(i * TAU / 3);
-      shape(ctx, (c) => {
-        c.moveTo(0, -1.2);
-        c.quadraticCurveTo(6, -4.5, 9, -1);
-        c.quadraticCurveTo(5, -0.2, 0, 1.2);
-        c.closePath();
-      }, '#e2e8f0', '#64748b', 1.0);
-      ctx.restore();
+    function orcMine() {
+      pit();
+      path('M-16 -4 L-20 -17 -13 -12 -11 -20 -7 -16 1 -22 3 -15 11 -18 9 -8Z', bone);
+      path('M-18 -5 L-10 -16 0 -18 10 -6 4 -5 -4 -8 -11 -4Z', crimson);
+      line('M-16 -7 L-9 -14 -1 -16 7 -7', '#ffaf55');
+      path('M-11 -14 L-4 -16 1 -11 -3 -5 -11 -9Z', highCloth);
+      if (veteran) skull(-5, -11, .58);
+      if (elite) { pair(11, -8, .48, tusk); charge(-5, -11, '#ff9b29'); }
+      ore(-11, 3, 1.04); ore(-2, 5, .78); worker(true);
     }
-    circ(ctx, 0, 0, 1.6, '#f8fafc', INK, 0.8);
-    ctx.restore();
-    if (star >= 3) glow(ctx, 7, -12, 8, '#e0f2fe', 0.25);
-  }
-
-  function drawAncient(ctx, P, time, atk, star) {
-    const sw = Math.sin(atk * Math.PI);
-    curve(ctx, -4, 6, -12, 10, -17, 11, '#6b4226', 3);
-    curve(ctx, 4, 6, 12, 10, 17, 11, '#6b4226', 3);
-    // trunk
-    shape(ctx, (c) => {
-      c.moveTo(-10, 10);
-      c.quadraticCurveTo(-8, -6, -7, -18);
-      c.lineTo(7, -18);
-      c.quadraticCurveTo(8, -6, 10, 10);
-      c.closePath();
-    }, '#7c4a24', INK, 1.7);
-    // glowing face
-    glowEyes(ctx, 0, -8, 2.8, 1.3, '#a5f3fc');
-    archDoor(ctx, 0, 10, 7, 8, '#3f2a1a');
-    rr(ctx, -7, 0, 14, 2.4, 0.6, P.main, INK, 0.9);
-    // canopy purple / silver green
-    canopyBlob(ctx, -11, -20, 8.5, '#6d28d9');
-    canopyBlob(ctx, 11, -20, 8.5, '#7c3aed');
-    canopyBlob(ctx, -4, -27, 8.5, '#a78bfa');
-    canopyBlob(ctx, 6, -26, 8, '#86efac');
-    canopyBlob(ctx, 0, -22, 9, '#8b5cf6');
-    crescent(ctx, 0, -28, 3.2, '#fef08a', '#a16207');
-    // throwing arm
-    ctx.save();
-    ctx.translate(8, -12);
-    ctx.rotate(-0.6 + sw * 1.4);
-    shape(ctx, (c) => {
-      c.moveTo(0, -2.4);
-      c.quadraticCurveTo(8, -5, 14, -2);
-      c.quadraticCurveTo(9, 3, 0, 2.4);
-      c.closePath();
-    }, '#7c4a24', INK, 1.3);
-    glow(ctx, 16, -2, 6, '#c4b5fd', 0.45);
-    circ(ctx, 16, -2, 4, '#a78bfa', '#6d28d9', 1.2);
-    circ(ctx, 14.8, -3.2, 1.3, '#ede9fe', false);
-    ctx.restore();
-    // other arm
-    shape(ctx, (c) => {
-      c.moveTo(-7, -12);
-      c.quadraticCurveTo(-14, -10, -16, -4);
-      c.quadraticCurveTo(-12, -8, -7, -8);
-      c.closePath();
-    }, '#6b4226', INK, 1.2);
-  }
-
-  function drawGlaiveThrower(ctx, P, time, atk, star) {
-    // elegant wooden chassis
-    rr(ctx, -16, 1, 30, 5.5, 2, '#a16207', INK, 1.5);
-    rr(ctx, -14, 2, 26, 1.6, 0.5, '#facc15', false);
-    wheel(ctx, -10, 7, 4.6, '#b45309', '#fde68a');
-    wheel(ctx, 9, 7, 4.6, '#b45309', '#fde68a');
-    // gold rims already via hub
-    // crescent bow arms
-    shape(ctx, (c) => {
-      c.moveTo(-2, -2);
-      c.quadraticCurveTo(-16, -8, -14, -20);
-      c.quadraticCurveTo(-8, -12, -1, -6);
-      c.closePath();
-    }, '#d6a15c', INK, 1.4);
-    shape(ctx, (c) => {
-      c.moveTo(4, -2);
-      c.quadraticCurveTo(18, -8, 16, -20);
-      c.quadraticCurveTo(10, -12, 3, -6);
-      c.closePath();
-    }, '#e8c48a', INK, 1.4);
-    curve(ctx, -13, -18, 0, -14, 15, -18, '#f8fafc', 1.1);
-    // giant spinning moon blade
-    ctx.save();
-    ctx.translate(1, -12);
-    ctx.rotate(time * 3.2 + atk * 4);
-    for (let i = 0; i < 3; i++) {
-      ctx.save();
-      ctx.rotate(i * TAU / 3);
-      shape(ctx, (c) => {
-        c.moveTo(1, -1.6);
-        c.quadraticCurveTo(8, -6, 12, -1.5);
-        c.quadraticCurveTo(7, 0.4, 1.5, 1.8);
-        c.closePath();
-      }, '#f1f5f9', '#64748b', 1.1);
-      ctx.restore();
+    function wisp(x, y, s, color = ice) {
+      at(x, y, s, .3 * pulse, () => {
+        glow(0, 0, 6, color);
+        tint('M-2 1 Q-4 -2 1 -6 L0 -3 3 -4 2 1 0 3Z', color);
+        oval(0, 0, 1.55, 1.85, white);
+      });
     }
-    circ(ctx, 0, 0, 2.4, '#fde68a', INK, 1.0);
-    ctx.restore();
-    glow(ctx, 1, -12, 9, '#e0f2fe', 0.22);
-    flag(ctx, -15, 0, -1, P, time, 6);
-    drawStar2Glint(ctx, star, time, 14, -8);
-  }
-
-  // =====================================================================
-  // UNDEAD
-  // =====================================================================
-
-  function drawUdMine(ctx, P, time, atk, star) {
-    // corrupted pit
-    shape(ctx, (c) => {
-      c.moveTo(-17, 8);
-      c.quadraticCurveTo(-16, -8, -2, -12);
-      c.quadraticCurveTo(12, -12, 16, -2);
-      c.lineTo(17, 8);
-      c.closePath();
-    }, '#3b0764', INK, 1.6);
-    ell(ctx, -1, 4, 9, 5, '#1e1b4b', INK, 1.3);
-    glow(ctx, -1, 3, 6, '#a855f7', 0.35);
-    goldOre(ctx, -3, 3, 0.8);
-    goldOre(ctx, 2, 4, 0.65);
-    // bone stakes
-    poly(ctx, [[-15, 6], [-17, -8], [-13, -6], [-12, 6]], '#e7e5e4', INK, 1.1);
-    poly(ctx, [[13, 6], [16, -7], [12, -5]], '#e7e5e4', INK, 1.1);
-    // floating runes
-    for (let i = 0; i < 3; i++) {
-      const a = time * 1.4 + i * 2.1;
-      const rx = -6 + i * 6 + Math.sin(a) * 1.5;
-      const ry = -16 + Math.cos(a) * 2 - i;
-      star4(ctx, rx, ry, 2.3, '#4ade80', '#166534');
-    }
-    // acolyte
-    shape(ctx, (c) => {
-      c.moveTo(8, 8);
-      c.quadraticCurveTo(7, -4, 12, -8);
-      c.quadraticCurveTo(17, -4, 16.5, 8);
-      c.closePath();
-    }, '#6b21a8', INK, 1.4);
-    shape(ctx, (c) => {
-      c.moveTo(8.5, -4);
-      c.quadraticCurveTo(12, -12, 15.6, -4);
-      c.quadraticCurveTo(12, -6, 8.5, -4);
-      c.closePath();
-    }, '#581c87', INK, 1.2);
-    glowEyes(ctx, 12, -5.5, 1.6, 0.8, '#4ade80');
-    rr(ctx, 9, 1, 7, 2, 0.5, P.main, false);
-    // casting hands
-    const cast = Math.sin(time * 4) * 1.2;
-    circ(ctx, 7.5, -1 + cast, 1.6, '#c4b5fd', INK, 0.8);
-    glow(ctx, 6, -2 + cast, 4, '#a855f7', 0.35 + atk * 0.2);
-    drawStar2Glint(ctx, star, time, -12, -10);
-  }
-
-  function drawGhoul(ctx, P, time, atk, star) {
-    const lunge = atk * 3;
-    ctx.save();
-    ctx.translate(lunge, atk * 1.2);
-    ctx.rotate(0.18 + atk * 0.15);
-    // hunched body
-    shape(ctx, (c) => {
-      c.moveTo(-8, 7);
-      c.quadraticCurveTo(-12, -2, -6, -8);
-      c.quadraticCurveTo(2, -14, 8, -8);
-      c.quadraticCurveTo(10, -2, 6, 7);
-      c.closePath();
-    }, '#84a37a', INK, 1.6);
-    // exposed spine
-    for (let i = 0; i < 4; i++) {
-      circ(ctx, -6 + i * 0.4, -6 + i * 3.2, 1.3, '#e7e5e4', INK, 0.8);
-    }
-    // team rag
-    rr(ctx, -4, 1, 8, 2.4, 0.6, P.main, INK, 0.8);
-    // head low
-    ell(ctx, 6, -8, 5, 4.2, '#9caf88', INK, 1.4);
-    glowEyes(ctx, 7, -8.6, 1.8, 0.9, '#f87171');
-    // jaw
-    line(ctx, 5, -5.5, 10, -5, INK, 1.0);
-    // legs
-    rr(ctx, -6, 5, 3, 4.5, 1, '#6b7f62', INK, 1.0);
-    rr(ctx, 1, 5.5, 3, 4, 1, '#6b7f62', INK, 1.0);
-    // long crimson claws
-    ctx.save();
-    ctx.translate(8, -2);
-    ctx.rotate(-0.4 - atk * 0.8);
-    for (let i = 0; i < 3; i++) {
-      shape(ctx, (c) => {
-        c.moveTo(0, i * 1.6 - 1);
-        c.quadraticCurveTo(7, i * 1.8 - 3, 11, i * 1.5 - 1);
-        c.quadraticCurveTo(6, i * 1.6 + 1, 0, i * 1.6 + 0.6);
-        c.closePath();
-      }, '#ef4444', INK, 0.9);
-    }
-    ctx.restore();
-    ctx.save();
-    ctx.translate(-2, 1);
-    ctx.rotate(0.6 + atk * 0.5);
-    for (let i = 0; i < 3; i++) {
-      line(ctx, 0, i * 1.4, 7, i * 1.4 + 2, '#dc2626', 1.3);
-    }
-    ctx.restore();
-    ctx.restore();
-  }
-
-  function drawFiend(ctx, P, time, atk, star) {
-    const step = Math.sin(time * 6);
-    // legs six
-    const legs = [
-      [-8, -1, -16, 6, step],
-      [-4, 1, -12, 9, -step],
-      [2, 1, 6, 9, step],
-      [6, 0, 14, 7, -step],
-      [-6, -3, -15, -2, -step],
-      [5, -3, 15, -4, step]
-    ];
-    for (const [x1, y1, x2, y2, s] of legs) {
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.quadraticCurveTo((x1 + x2) / 2, Math.min(y1, y2) - 4, x2, y2 + s * 0.8);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-      ctx.strokeStyle = '#581c87';
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-    }
-    // abdomen venom sac
-    ell(ctx, -7, -2, 8, 6.2, '#4c1d95', INK, 1.5);
-    glow(ctx, -8, -3, 5, '#2dd4bf', 0.4);
-    ell(ctx, -8, -3, 4.2, 3.2, '#2dd4bf', '#115e59', 1.0);
-    circ(ctx, -9, -4, 1.2, '#ccfbf1', false);
-    // cephalothorax
-    ell(ctx, 5, 0, 7, 5.2, '#3b0764', INK, 1.5);
-    // carapace highlight
-    ell(ctx, 4, -2, 3.5, 1.6, '#6b21a8', false);
-    // mandibles
-    shape(ctx, (c) => { c.moveTo(10, -1); c.quadraticCurveTo(16, -4, 17, 1); c.quadraticCurveTo(13, 0, 10, 1); c.closePath(); }, '#e7e5e4', INK, 1.0);
-    shape(ctx, (c) => { c.moveTo(10, 2); c.quadraticCurveTo(16, 5, 15, 7); c.quadraticCurveTo(12, 4, 9.5, 3); c.closePath(); }, '#e7e5e4', INK, 1.0);
-    glowEyes(ctx, 8, -1.5, 1.6, 0.8, '#f87171');
-    // team mark
-    circ(ctx, 3, 1, 1.6, P.main, INK, 0.8);
-    if (atk > 0.15) {
-      ctx.save();
-      ctx.globalAlpha = atk;
-      circ(ctx, 18, 2, 2.2, '#2dd4bf', '#115e59', 0.8);
-      ctx.restore();
-    }
-    drawStar2Glint(ctx, star, time, -12, -8);
-  }
-
-  function drawZiggurat(ctx, P, time, atk, star) {
-    const bob = Math.sin(time * 2.6) * 1.3;
-    // stepped obsidian pyramid
-    poly(ctx, [[-16, 9], [-12, 3], [12, 3], [16, 9], [0, 12]], '#312e81', INK, 1.5);
-    poly(ctx, [[-12, 3], [-8, -4], [8, -4], [12, 3], [0, 6]], '#1e1b4b', INK, 1.5);
-    poly(ctx, [[-8, -4], [0, -14], [8, -4], [0, -1]], '#312e81', INK, 1.5);
-    poly(ctx, [[0, -14], [-8, -4], [0, -1]], '#4338ca', false);
-    // stairs hint
-    line(ctx, -3, 9, -2, 4, '#a5b4fc', 0.9);
-    line(ctx, 3, 9, 2, 4, '#a5b4fc', 0.9);
-    rr(ctx, -6, 6, 12, 2, 0.5, P.main, false);
-    // floating crystal
-    glow(ctx, 0, -20 + bob, 8, star >= 2 ? '#67e8f9' : '#4ade80', 0.4);
-    crystal(ctx, 0, -20 + bob, 1.05, '#67e8f9', '#e0f2fe');
-    crystal(ctx, 0, -19.2 + bob, 0.55, '#4ade80', '#bbf7d0');
-    if (atk > 0.1) {
-      ctx.save();
-      ctx.globalAlpha = atk;
-      line(ctx, 0, -20 + bob, 16, -24, '#a5f3fc', 1.8);
-      line(ctx, 0, -20 + bob, 14, -16, '#67e8f9', 1.2);
-      ctx.restore();
-    }
-    drawStar2Glint(ctx, star, time, 10, -12);
-  }
-
-  function drawAbom(ctx, P, time, atk, star) {
-    // poison bubbles
-    for (let i = 0; i < 3; i++) {
-      const by = 4 - ((time * 8 + i * 5) % 16);
-      ctx.save();
-      ctx.globalAlpha = 0.7;
-      circ(ctx, -12 + i * 11, by, 1.6 + (i % 2), 'rgba(132,204,22,0.55)', '#4d7c0f', 0.7);
-      ctx.restore();
-    }
-    boots(ctx, -6, 6, 9.5, '#3f3f46', 6);
-    // huge body
-    ell(ctx, 0, -1, 13, 11, '#84a34a', INK, 1.8);
-    ell(ctx, -3, -4, 6, 4, '#a3b86c', false);
-    // stitches
-    ctx.strokeStyle = '#3f2a1a';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(-2, -10);
-    ctx.quadraticCurveTo(1, -2, -1, 7);
-    ctx.stroke();
-    for (let i = 0; i < 5; i++) {
-      const yy = -8 + i * 3.2;
-      line(ctx, -3.4, yy, 1.6, yy + 0.6, '#3f2a1a', 0.9);
-    }
-    // belly patch
-    ell(ctx, 5, 2, 4, 3.2, '#a16207', INK, 1.0);
-    // team strap
-    rr(ctx, -8, -2, 6, 2.4, 0.6, P.main, INK, 0.8);
-    // head small
-    ell(ctx, 1, -13, 5.5, 4.6, '#94a34a', INK, 1.4);
-    glowEyes(ctx, 1.5, -13.5, 2, 0.9, '#fef08a');
-    line(ctx, -1, -10.5, 4, -10.2, INK, 1.0);
-    // hook left
-    ctx.save();
-    ctx.translate(-12, -2);
-    ctx.rotate(0.3 + atk * 0.9);
-    ctx.strokeStyle = '#a8a29e';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(0, -6);
-    ctx.lineTo(0, 4);
-    ctx.stroke();
-    shape(ctx, (c) => {
-      c.moveTo(0, 4);
-      c.quadraticCurveTo(-1, 10, -6, 9);
-      c.quadraticCurveTo(-8, 6, -5, 5);
-    }, null, '#d6d3d1', 1.8);
-    ctx.restore();
-    // cleaver right
-    ctx.save();
-    ctx.translate(12, -4);
-    ctx.rotate(-0.5 - atk * 1.1);
-    line(ctx, 0, 4, 0, -4, '#78350f', 2);
-    shape(ctx, (c) => {
-      c.moveTo(-1, -4);
-      c.lineTo(-2, -14);
-      c.lineTo(7, -13);
-      c.lineTo(6, -4);
-      c.closePath();
-    }, '#d6d3d1', INK, 1.2);
-    line(ctx, 1, -12, 5, -8, '#ef4444', 1.2);
-    ctx.restore();
-  }
-
-  function drawMeatWagon(ctx, P, time, atk, star) {
-    // spiked wheels
-    wheel(ctx, -10, 7, 5.2, '#3b0764', '#a8a29e');
-    wheel(ctx, 9, 7, 5.2, '#3b0764', '#a8a29e');
-    for (const wx of [-10, 9]) {
-      for (let i = 0; i < 4; i++) {
-        const a = i * Math.PI / 2 + 0.4;
-        poly(ctx, [
-          [wx + Math.cos(a - 0.25) * 4.6, 7 + Math.sin(a - 0.25) * 4.6],
-          [wx + Math.cos(a) * 7.2, 7 + Math.sin(a) * 7.2],
-          [wx + Math.cos(a + 0.25) * 4.6, 7 + Math.sin(a + 0.25) * 4.6]
-        ], '#d6d3d1', INK, 0.8);
+    function neMine() {
+      path('M-20 6 Q-13 2 -14 -10 L-7 -14 -9 -19 1 -14 8 -19 7 -11 Q16 -10 13 1 L19 7 9 5 6 7 Q5 -5 0 -6 Q-8 -7 -7 5 L-15 8Z', wood);
+      path('M-9 6 Q-9 -10 1 -8 Q8 -7 8 6Z', '#251c32');
+      line('M-18 4 Q-11 3 -10 -7 Q-9 -11 -3 -10 M16 5 Q10 4 10 -5 L7 -9', mint, 1.05);
+      foliage(-6, -12, .93, -.35); foliage(7, -12, .76, .24);
+      path('M-5 -14 L5 -14 4 -9 0 -6 -5 -10Z', cloth);
+      if (veteran) {
+        line('M-11 -11 Q-2 -19 10 -12', trim, 1.28);
+        pair(10, -9, .81, () => gem(0, 0, 1.05, mint));
+      }
+      moon(0, -12, elite ? .93 : .58); ore(-1, 3, 1.14);
+      for (let i = 0; i < 3; i++) {
+        const angle = time * 1.48 + i * tau / 3;
+        wisp(16 * cos(angle), -7 + 10 * sin(angle), .89, ice);
       }
     }
-    // cart body
-    rr(ctx, -16, -6, 30, 12, 2, '#4c1d95', INK, 1.6);
-    rr(ctx, -14, -4.5, 26, 2.2, 0.6, P.main, false);
-    // iron rim
-    rr(ctx, -16, -7.5, 30, 2.4, 0.6, '#44403c', INK, 1.1);
-    // skulls piled
-    circ(ctx, -8, -9, 3.4, '#f5f5f4', INK, 1.1);
-    circ(ctx, -9, -9.4, 0.7, INK, false);
-    circ(ctx, -6.8, -9.4, 0.7, INK, false);
-    circ(ctx, -2, -10, 3.6, '#e7e5e4', INK, 1.1);
-    circ(ctx, -3.1, -10.4, 0.75, INK, false);
-    circ(ctx, -0.8, -10.4, 0.75, INK, false);
-    circ(ctx, 4, -8.6, 3.1, '#f5f5f4', INK, 1.1);
-    circ(ctx, 3.1, -9, 0.65, INK, false);
-    circ(ctx, 5, -9, 0.65, INK, false);
-    // bones
-    line(ctx, -12, -6, -6, -8, '#e7e5e4', 1.4);
-    // plague barrel
-    rr(ctx, 8, -14, 8, 9, 1.6, '#3f6212', INK, 1.3);
-    ell(ctx, 12, -14, 4, 1.6, '#84cc16', INK, 1.0);
-    const bub = (time * 6) % 4;
-    circ(ctx, 11, -16 - bub, 1.3, '#a3e635', '#3f6212', 0.7);
-    circ(ctx, 13.4, -15 - ((bub + 2) % 4), 1.0, '#bef264', false);
-    if (atk > 0.2) glow(ctx, 12, -16, 6, '#84cc16', 0.4);
-    // spikes on front
-    poly(ctx, [[14, 0], [20, -2], [14, -4]], '#a8a29e', INK, 1.0);
-  }
-
-  function drawSkeleton(ctx, P, time, atk, star) {
-    // legs bones
-    // ribs
-    rr(ctx, -5.5, -6, 11, 10, 2, '#f8fafc', INK, 1.4);
-    for (let i = 0; i < 3; i++) {
-      curve(ctx, -4, -4 + i * 2.6, 0, -2.6 + i * 2.6, 4, -4 + i * 2.6, '#78716c', 0.9);
+    function rune() {
+      line('M0 -3 L2 0 0 3 -2 0Z M0 0 L0 -4', mint, .86);
     }
-    line(ctx, 0, -5.5, 0, 3, '#a8a29e', 1.1);
-    // team sash
-    rr(ctx, -5, 1.5, 10, 2, 0.5, P.main, INK, 0.8);
-    // skull
-    circ(ctx, 0, -11, 5.6, '#f8fafc', INK, 1.5);
-    ell(ctx, -2, -11.4, 1.6, 1.8, '#1c1917', false);
-    ell(ctx, 2.1, -11.4, 1.6, 1.8, '#1c1917', false);
-    poly(ctx, [[-0.8, -9.4], [0, -8.2], [0.8, -9.4]], '#1c1917', false);
-    line(ctx, -2.4, -7.2, 2.4, -7.2, INK, 0.9);
-    line(ctx, -1, -7.8, -1, -6.6, INK, 0.7);
-    line(ctx, 1, -7.8, 1, -6.6, INK, 0.7);
-    // rusty sword
-    ctx.save();
-    ctx.translate(7, -2);
-    ctx.rotate(-0.4 - atk * 1.1);
-    poly(ctx, [[-1.2, 0], [-1.4, -12], [0.2, -14.5], [1.3, -11], [0.6, -8], [1.4, -6], [1.1, 0]], '#a8a29e', INK, 1.1);
-    line(ctx, -0.2, -10, 0.4, -4, '#b45309', 0.8);
-    line(ctx, -3, 0, 3, 0, '#78350f', 1.6);
-    ctx.restore();
-    // broken round shield
-    ctx.save();
-    ctx.translate(-8, 0);
-    shape(ctx, (c) => {
-      c.arc(0, 0, 5.4, 0.4, Math.PI * 1.7);
-      c.lineTo(-1, -1);
-      c.closePath();
-    }, P.main, INK, 1.3);
-    circ(ctx, 0, 0, 1.6, '#a8a29e', INK, 0.8);
-    ctx.restore();
-    // feet drawn after torso so they stay attached
-    line(ctx, -2.6, 3.2, -2.8, 6.4, '#e7e5e4', 2.1);
-    line(ctx, 2.6, 3.2, 2.8, 6.4, '#e7e5e4', 2.1);
-    rr(ctx, -4.6, 5.8, 3.8, 2.1, 0.7, '#f5f5f4', INK, 0.9);
-    rr(ctx, 1.2, 5.8, 4.0, 2.1, 0.7, '#f5f5f4', INK, 0.9);
-  }
-
-  const UNITS = {
-    human_mine: drawHumanMine,
-    human_footman: drawFootman,
-    human_rifleman: drawRifleman,
-    human_tower: drawHumanTower,
-    human_mortar: drawMortar,
-    human_gryphon: drawGryphon,
-    orc_mine: drawOrcMine,
-    orc_grunt: drawGrunt,
-    orc_raider: drawRaider,
-    orc_headhunter: drawHeadhunter,
-    orc_totem: drawTotem,
-    orc_catapult: drawCatapult,
-    ne_mine: drawNeMine,
-    ne_treant: drawTreant,
-    ne_archer: drawArcher,
-    ne_huntress: drawHuntress,
-    ne_ancient: drawAncient,
-    ne_glaive: drawGlaiveThrower,
-    ud_mine: drawUdMine,
-    ud_ghoul: drawGhoul,
-    ud_fiend: drawFiend,
-    ud_ziggurat: drawZiggurat,
-    ud_abom: drawAbom,
-    ud_meatwagon: drawMeatWagon,
-    ud_skeleton: drawSkeleton
-  };
-
-
-  // =====================================================================
-  // PUBLIC API
-  // =====================================================================
-
-  function normStar(v) {
-    const n = Math.round(Number(v) || 1);
-    return clamp(n, 1, 3);
-  }
-
-  function normAtk(v) {
-    let a = Number(v);
-    if (!isFinite(a) || a <= 0) return 0;
-    if (a > 1) a = 1;
-    return Math.sin(a * Math.PI);
-  }
-
-  function facingSign(f) {
-    if (f === undefined || f === null) return 1;
-    if (f === 'left' || f === -1) return -1;
-    if (typeof f === 'number') {
-      if (f === 1) return 1;
-      // treat as facingAngle in radians
-      return Math.cos(f) < 0 ? -1 : 1;
+    function udMine() {
+      path('M-19 4 L-18 -17 -13 -10 -7 -19 1 -11 6 -17 9 4 -4 9Z', obsidian);
+      path('M-17 3 L-12 -9 -6 -13 4 -8 8 3 -3 8Z', purple);
+      oval(-6, 0, 8, 4.8, ink, 1, mint); ore(-6, 2, .85);
+      at(-7, -9, .95, 0, rune); at(-16, -6, .73, .1, rune);
+      if (veteran) line('M-15 0 L-11 -8 -6 -12 1 -8', trim, .94);
+      if (elite) { skull(-6, -11, .67); glow(-6, -9, 4, mint); }
+      at(11, -3, 1, 0, () => {
+        path('M-7 10 L-4 0 -7 -4 -4 -10 4 -15 5 -9 7 -4 4 0 9 10 3 8 1 12 -2 9Z', purple);
+        path('M-5 -4 Q-3 -11 1 -9 L4 -4 0 -1Z', ink, .65, veteran ? trim : '#c99bf4');
+        line('M-3 -6 L-2 -5 M0 -5 L1 -6', mint, 1.25);
+        path('M-4 0 L0 2 5 -1 3 3 1 9 -1 6Z', cloth, .86);
+        wisp(-7, 0, .7 + hit * .45, mint);
+      });
     }
-    return 1;
-  }
-
-  function applyPlacement(ctx, opts) {
-    const x = Number(opts.x) || 0;
-    const y = Number(opts.y) || 0;
-    const sc = opts.scale == null ? 1 : Number(opts.scale) || 1;
-    if (x || y) ctx.translate(x, y);
-    if (sc !== 1) ctx.scale(sc, sc);
-  }
-
-  function drawUnit(ctx, unit, opts) {
-    opts = opts || {};
-    const obj = unit && typeof unit === 'object' ? unit : null;
-    let sprite = typeof unit === 'string' ? unit : pick(opts, ['sprite', 'id', 'typeId'], null);
-    if (!sprite && obj) sprite = pick(obj, ['sprite', 'id', 'typeId'], null);
-    if (!sprite) sprite = 'human_footman';
-    const team = pick(opts, ['team'], pick(obj, ['team'], 'player'));
-    const star = normStar(pick(opts, ['star'], pick(obj, ['star'], 1)));
-    const time = Number(pick(opts, ['time', 't'], pick(obj, ['time'], 0))) || 0;
-    const atkRaw = pick(opts, ['atkAnim', 'attackAnim'], pick(obj, ['atkAnim', 'attackAnim'], 0));
-    const atk = normAtk(atkRaw);
-    const face = facingSign(pick(opts, ['facing', 'facingAngle'], pick(obj, ['facing', 'facingAngle'], null)));
-    const moving = !!(opts.isMoving || (obj && obj.moveProgress !== undefined && obj.moveProgress < 1));
-    const P = teamPal(team);
-    const fn = UNITS[sprite] || UNITS.human_footman;
-    const flying = sprite === 'human_gryphon';
-
-    ctx.save();
-    applyPlacement(ctx, opts);
-    begin(ctx);
-    if (face < 0) ctx.scale(-1, 1);
-
-    let bobY = 0;
-    if (opts.bob != null && isFinite(Number(opts.bob))) bobY = Number(opts.bob);
-    else if (sprite.indexOf('mine') < 0 && !flying) bobY = Math.sin(time * 3.6) * 0.7;
-    if (moving) bobY -= Math.abs(Math.sin(time * 9)) * 2.2;
-
-    if (!flying) drawStarBase(ctx, star, P, time, false);
-    else if (star >= 2) {
-      ctx.save();
-      ctx.globalAlpha = 0.9;
-      drawStarBase(ctx, star, P, time, false);
-      ctx.restore();
+    function crystal(x, y, s, color = mint) {
+      at(x, y + pulse, s, 0, () => {
+        glow(0, 0, 9 + hit * 3, color);
+        path('M0 -9 L5 -2 3 5 0 9 -4 4 -5 -2Z', '#287887');
+        tint('M0 -8 L4 -2 0 6 -4 -2Z', color);
+        tint('M0 -8 L0 1 -4 -2Z', '#e8ffff');
+        line('M-4 -2 L-2 4 0 7 M1 -6 L4 -2', white);
+        charge(1, -1, color, hit * .6);
+      });
+    }
+    function ziggurat() {
+      path('M-18 3 L-5 -13 4 -15 18 3 -2 10Z', obsidian);
+      tint('M-17 3 L-5 -12 -2 9Z', '#69527d');
+      path('M-16 1 L-3 5 15 0 12 -4 -3 0 -13 -3Z', cloth);
+      line('M-18 3 L-2 10 17 3 M-11 -6 L-3 -3 10 -7', veteran ? trim : '#ac93d8', 1.18);
+      pair(9, -6, .8, () => path('M0 2 L-5 -12 4 -2Z', silver));
+      at(-2, 3, 1.05, 0, rune);
+      if (elite) pair(11, -10, .61, () => crystal(0, 0, 1, mint));
+      crystal(0, -19, 1, ice);
+      if (hit) arc(2, -19, 1.54 * hit, .29);
+    }
+    function steeple(x, y, s, roof, stone = true) {
+      at(x, y, s, 0, () => {
+        path('M-6 1 L6 1 7 16 0 19 -7 16Z', stone ? stoneWall : wood);
+        tint('M0 4 L6 2 6 16 0 18Z', '#23325688');
+        line('M-6 12 L0 14 6 12 M-6 15 L0 17 6 15 M-4 13 L-4 15 M2 14 L2 16', '#30314d', .72);
+        path('M-7 2 L-8 -2 8 -2 7 2 0 5Z', stoneWall);
+        path('M-8 -2 L0 -15 8 -2 0 1Z', roof === cloth ? highCloth : grad(-15, 1, '#fff497', '#ffc234', '#b4560f'));
+        tint('M0 -14 L0 0 -6 -2Z', '#ffffff38');
+        line('M-2 -10 L0 -9 2 -10 M0 -14 L0 -1', '#fff5bfac', .8);
+        line('M-7 -2 L0 0 7 -2 M-4 -6 L0 -5 4 -6', trim, .85);
+        path('M-5 9 L-5 6 -3 5 -2 7 -2 10Z M2 10 L2 6 4 5 5 6 5 9Z', '#241e33', .75);
+        if (veteran) line('M-3.5 7 L-3.5 9 M3.5 7 L3.5 9', '#ffe278', .9);
+      });
+    }
+    function tower() {
+      oval(0, 6, 16, 5.5, '#ffc73932', 1.46, '#ffde5c');
+      for (let i = 0; i < 6; i++) glint(16 * cos(time + i * tau / 6), 6 + 5.4 * sin(time + i * tau / 6), 1.9);
+      flag(0, -32, 1.06, 11);
+      steeple(0, -14, 1.22, gold);
+      path('M-11 -15 L0 -12 11 -15 10 -10 0 -6 -10 -10Z', cloth);
+      path('M-6 -9 L0 -7 6 -9 5 0 0 4 -5 0Z', cloth);
+      if (veteran) {
+        line('M-10 -13 L0 -10 10 -13 M-5 -2 L0 2 5 -2', trim, 1.2);
+        pair(8, -13, .91, () => path('M0 0 L-4 -6 -1 -4 1 -6 3 -1Z', gold, .92));
+      }
+      if (elite) { glint(0, -24, 4); glow(0, -24, 5, '#ffe764'); }
+      gem(0, -5, 1.36, white); charge(0, -5, '#ffec61');
+      if (hit) arc(1, -16, hit * 1.6, -.32, '#ffe165');
     }
 
-    ctx.save();
-    ctx.translate(0, bobY);
-    // breathing
-    const breath = 1 + Math.sin(time * 3.6) * 0.015;
-    ctx.scale(1, breath);
-    fn(ctx, P, time, atk, star);
-    ctx.restore();
+    // Citadels are built from the back wall towards the gate.
+    function door(x, y, s, arch, color) {
+      at(x, y, s, 0, () => {
+        path('M-8 1 L-8 -7 Q-8 -12 0 -15 Q8 -12 8 -7 L8 1Z', arch);
+        path('M-5.5 1 L-5.5 -7 Q-5 -10 0 -12 Q5 -10 5.5 -7 L5.5 1Z', '#211729');
+        line('M-4 -1 L-4 -7 0 -10 4 -7 4 -1 M-2 -8 L-2 -4 M0 -9 L0 -5 M2 -8 L2 -4', color, .94);
+        path('M-8 0 L8 0 11 3 -10 3Z', iron, .95);
+        line('M-8 1 L8 1', '#abb5c2');
+        gem(0, -13, 1.16, color); charge(0, -12, color);
+      });
+    }
+    function keep() {
+      if (elite) {
+        tint('M-7 -40 L6 -40 13 3 -12 3Z', '#ffdd6542');
+        line('M0 -39 L0 -11 M-5 -35 L-5 -10 M5 -35 L5 -10', '#fff3a89c', 1.7);
+        glint(0, -35, 5);
+        pair(16, -21, .87, () => flag(0, 0, 1, 17));
+      }
+      if (!veteran) {
+        flag(-7, -24, .9, 13);
+        steeple(-9, -10, 1.01, cloth, false);
+        path('M-9 6 L-9 -10 7 -16 18 -9 18 5 5 9Z', wood);
+        line('M-5 -8 L-5 6 M12 -9 L13 6 M-5 -1 L14 -3', '#ffd58b', 1.36);
+        path('M-12 -8 L-2 -20 11 -20 21 -9 6 -6Z', highCloth);
+        tint('M-1 -19 L10 -19 18 -10 6 -8Z', '#08144250');
+        line('M-11 -9 L6 -7 20 -9 M-2 -19 L6 -7', trim, 1.32);
+        door(5, 6, .92, silver, '#ffcf57');
+        return;
+      }
+      if (!elite) flag(0, -32, .94);
+      steeple(0, -15, 1.21, elite ? gold : cloth);
+      path('M-19 -7 L0 -15 19 -7 18 6 0 10 -18 6Z', silver);
+      path('M-18 -8 L0 -19 18 -8 0 -4Z', highCloth);
+      line('M-12 -10 L0 -15 12 -10 M-6 -9 L0 -12 6 -9', trim, .82);
+      pair(15, -8, .97, () => steeple(0, 0, 1, cloth));
+      pair(13, -5, .82, () => {
+        path('M-4 0 L4 2 4 10 0 13 -4 9Z', cloth);
+        line('M-3 8 L0 11 3 9', trim);
+      });
+      if (elite) {
+        path('M-10 -10 L0 -23 10 -10 7 -6 -7 -6Z', gold);
+        oval(0, -13, 4.5, 4.5, '#984720', 1, trim);
+        line('M-3 -13 L3 -13 M0 -16 L0 -10', '#fff8a6', 1.6);
+        glow(0, -13, 6, '#ffc635');
+      }
+      door(0, 8, 1.1, elite ? gold : bone, '#ffcf55');
+    }
+    function stronghold() {
+      if (veteran) {
+        pair(13, -8, 1, () => {
+          path('M-7 9 L-6 -9 0 -22 6 -9 7 9Z', iron);
+          path('M-8 -6 L-10 -15 -5 -12 0 -25 5 -12 9 -14 7 -5Z', crimson);
+          line('M-6 -7 L6 -7 M0 -21 L-3 -12', '#ffac5d', 1.15);
+          path('M-5 -5 L4 -5 2 4 -3 6Z', cloth);
+        });
+      } else flag(-7, -23, 1, 13);
+      path('M-18 5 L-15 -11 15 -11 18 5 0 10Z', wood);
+      line('M-14 -6 L-15 5 M-11 -6 L-12 4 M14 -6 L15 5 M11 -6 L12 4', '#f6ad54', 1.2);
+      path('M-19 -8 L-10 -16 -6 -22 6 -22 11 -16 20 -8 0 -5Z', crimson);
+      tint('M-17 -9 L-9 -15 -5 -21 0 -21 -3 -11Z', '#ffa75177');
+      path('M-18 -9 L0 -12 18 -9 16 -5 0 -3 -16 -5Z', cloth);
+      line('M-16 -8 L0 -11 16 -8', trim, 1.18);
+      pair(10, 0, elite ? 1.47 : .91, tusk);
+      door(0, 7, .92, iron, '#ffa838');
+      skull(0, -12, .81);
+      pair(17, 5, 1, () => {
+        if (elite) fire(0, -5, 1.03);
+        path('M-5 -5 L5 -5 4 2 0 4 -4 2Z', veteran ? iron : wood);
+        line('M-4 -4 L-2 1 0 -4 2 1 4 -4', trim);
+        oval(0, -5, 5.2, 2.1, elite ? '#ffac2d' : bone, 1);
+      });
+      if (veteran) flag(0, -27, .95);
+      if (elite) {
+        line('M-7 -18 L0 -20 7 -18 M-11 -15 L0 -17 11 -15', trim, 1);
+        glow(0, -3, 6, '#ffa023');
+      }
+    }
+    function worldTree() {
+      if (elite) {
+        oval(0, 5, 24, 9, '#75eaff62', 1.56, ice);
+        oval(0, 5, 20, 6, '#50b8da', 1.12, white);
+        for (let i = 0; i < 8; i++) glint(21 * cos(time + i * tau / 8), 5 + 8 * sin(time + i * tau / 8), 2.5, white);
+      }
+      const s = .67 + rank * .11;
+      at(0, 0, s, 0, () => {
+        pair(5, -7, 1, () => {
+          at(0, 0, 1, -.87 * hit, () => {
+            path('M2 6 Q-12 4 -15 -7 L-18 -13 -13 -11 -12 -17 -8 -9 -7 -12 Q-8 -4 3 -3Z', wood);
+            line('M-12 -9 Q-11 -3 -4 -1', '#f0aa53', 1.15);
+            if (veteran) {
+              line('M-13 -8 L-13 -2', trim, 1);
+              gem(-13, 0, 1.52, ice); glow(-13, 0, 5, ice);
+            }
+          });
+        });
+        path('M-23 7 Q-6 3 -10 -12 L-17 -21 -5 -15 -1 -26 6 -15 16 -21 Q5 -9 11 0 L22 7 14 6 10 10 4 6 0 12 -5 7 -16 10 -12 6Z', wood);
+        line('M-17 6 Q-3 2 -6 -10 M16 6 Q5 3 7 -6', '#ffbf60', 1.4);
+        trunk(1.3, -7, mint);
+        path('M-10 -3 L0 1 10 -3 6 4 0 8 -7 4Z', cloth);
+        gem(0, 3, 1.35, ice);
+        const leaf = elite ? lilac : leaves;
+        if (veteran) {
+          foliage(-15, -19, 1.06, -.47, leaf);
+          foliage(15, -19, 1.06, .47, leaf);
+          foliage(1, -28, 1.34, 0, leaf);
+        }
+        foliage(-8, -17, 1.04, -.3, leaf); foliage(8, -17, 1.02, .3, leaf);
+        foliage(0, -21, 1.31, -.06, leaf);
+        if (elite) glow(0, -23, 11, ice);
+        moon(0, -22, 1.16);
+        if (!veteran) foliage(2, -30, .6, -.25);
+      });
+    }
+    function necropolis() {
+      if (veteran) {
+        pair(14, 1, 1, () => {
+          path('M-8 3 L-6 -13 -2 -27 3 -18 8 -17 7 5Z', obsidian);
+          path('M-6 -13 L-2 -27 3 -12 -2 -8Z', elite ? silver : purple);
+          tint('M-2 -25 L-2 -10 2 -13Z', '#263258');
+          path('M-7 -8 L-3 -5 5 -8 3 -3 -2 1 -6 -3Z', cloth);
+          if (elite) wisp(-6, -12 + pulse, .9, mint);
+        });
+      }
+      path('M-15 6 L-12 -9 0 -24 12 -9 15 7 0 11Z', obsidian);
+      path('M-15 -4 L-9 -12 0 -14 9 -12 15 -4 0 1Z', cloth);
+      line('M-14 -4 L0 1 14 -4 M-10 -10 L0 -8 10 -10', elite ? ice : light, 1.22);
+      pair(10, 7, veteran ? 1.03 : .81, () => {
+        path('M-3 1 L-8 -13 -1 -9 -1 -17 4 -6 3 3Z', bone);
+        path('M-5 1 L-4 -6 1 -3 4 -7 5 1 0 4Z', purple);
+        at(0, -1, .78, 0, rune);
+      });
+      if (elite) {
+        path('M-9 -11 L-12 -32 -6 -26 0 -39 6 -26 12 -32 9 -11Z', obsidian);
+        line('M-10 -29 L-7 -18 0 -35 7 -18 10 -29', ice, 1.26);
+      }
+      door(0, 7, .95, obsidian, mint);
+      skull(0, -8, .68);
+      crystal(0, veteran ? -23 : -19, elite ? 1.19 : .81, elite ? ice : mint);
+    }
 
-    const crownY = flying ? -42 : (sprite === 'ne_ancient' || sprite === 'orc_totem' || sprite === 'human_tower' ? -42 : (sprite === 'orc_headhunter' ? -36 : -32));
-    drawStarCrown(ctx, star, time, crownY, false);
-    ctx.restore();
+    function base(big, flying) {
+      const r = big ? 23 : 15, y = big ? 7 : 7.2, h = big ? 7.8 : 4.9;
+      oval(0, y + 1, r - 1, h, '#17112653');
+      oval(0, y, r, h, dark + '80', 2.65, '#171323ab');
+      oval(0, y, r, h, null, 1.8, light);
+      oval(0, y, r - .65, h - .54, null, 1.12, cloth);
+      oval(0, y, flying ? 9 + pulse : r - 3, h - 1.3, '#120f234f');
+      if (veteran) oval(0, y, r + 1.65, h + 1, null, 1.06, trim);
+      if (elite) {
+        oval(0, y, r + 2, h + 1.4, magic + '22', 2 + pulse * .45, magic + '60');
+        for (let i = 0; i < 8; i++) {
+          const theta = time * .77 + i * tau / 8;
+          at((r + 1.6) * cos(theta), y + (h + 1) * sin(theta), .57, .15, () => {
+            line('M-2 -1 L0 1 2 -1 M0 1 L0 3', magic, 1.6);
+          });
+        }
+      }
+    }
+    const models = {
+      human_mine: humanMine, human_footman: footman, human_rifleman: rifleman,
+      human_tower: tower, human_mortar: mortar, human_gryphon: gryphon,
+      orc_mine: orcMine, orc_grunt: grunt, orc_raider: raider,
+      orc_headhunter: hunter, orc_totem: totem, orc_catapult: catapult,
+      ne_mine: neMine, ne_treant: treant, ne_archer: archer,
+      ne_huntress: huntress, ne_ancient: ancient, ne_glaive: glaive,
+      ud_mine: udMine, ud_ghoul: ghoul, ud_fiend: fiend, ud_ziggurat: ziggurat,
+      ud_abom: abom, ud_meatwagon: wagon, ud_skeleton: skeleton,
+      human: keep, orc: stronghold, nightelf: worldTree, undead: necropolis
+    };
+    const staticPoses = new Set(['human_footman', 'human_rifleman', 'human_mortar',
+      'orc_grunt', 'orc_raider', 'orc_headhunter', 'ne_treant', 'ne_archer',
+      'ne_huntress', 'ne_ancient', 'ud_ghoul', 'ud_fiend', 'ud_skeleton']);
+    const melee = new Set(['human_footman', 'orc_grunt', 'orc_raider', 'ne_treant',
+      'ud_ghoul', 'ud_abom', 'ud_skeleton']);
+    const fixed = new Set(['human_tower', 'orc_totem', 'ud_ziggurat',
+      'human_mine', 'orc_mine', 'ne_mine', 'ud_mine']);
+    // Per destination, bounded to 13 models x 2 teams x 3 ranks. For phone-size
+    // idle draws only; large previews and all moving parts use the paths directly.
+    const stamps = new Map();
+    function body(id, enemy) {
+      if (phase || !staticPoses.has(id) || typeof OffscreenCanvas === 'undefined' ||
+          !c.getTransform || Math.abs(c.getTransform().a) > 3) {
+        models[id]();
+        return;
+      }
+      const key = id + rank + enemy;
+      let stamp = stamps.get(key);
+      if (!stamp) {
+        stamp = new OffscreenCanvas(168, 156);
+        const pen = stamp.getContext('2d');
+        pen.setTransform(3, 0, 0, 3, 84, 114);
+        pen.lineJoin = pen.lineCap = 'round';
+        const dest = c;
+        c = pen;
+        try { models[id](); } finally { c = dest; }
+        stamps.set(key, stamp);
+      }
+      c.drawImage(stamp, -28, -38, 56, 52);
+    }
+    return function draw(id, u, o, big) {
+      const team = o.team ?? u.team;
+      const enemy = team === 'enemy' || team === 'red' || team === 1 || team === '1';
+      cloth = enemy ? red : blue;
+      highCloth = enemy ? highRed : highBlue;
+      light = enemy ? '#ff7161' : '#6ddcff';
+      dark = enemy ? '#991533' : '#153b9c';
+      trim = enemy ? '#edae41' : '#ffdf62';
+      gold = enemy ? bronze : brass;
+      magic = id.startsWith('ud') || id === 'undead' ? mint :
+        id.startsWith('ne') || id === 'nightelf' ? ice : enemy ? '#ff9b46' : '#71eaff';
+      time = Number(o.time ?? o.t ?? u.time ?? u.t) || 0;
+      pulse = sin(time * 4.1);
+      phase = Math.min(1, Math.max(0, Number(o.atkAnim ?? o.attackAnim ?? u.atkAnim ?? u.attackAnim) || 0));
+      hit = phase === 1 ? 0 : sin(phase * Math.PI);
+      rank = Math.max(1, Math.min(3, Math.round(o.star ?? u.star) || 1));
+      veteran = rank >= 2; elite = rank === 3;
+      const flying = id === 'human_gryphon';
+      const anchored = big || fixed.has(id);
+      const moving = !anchored && (o.isMoving ?? u.isMoving ?? (u.moveProgress < 1));
+      const stride = moving ? sin(time * 10) : 0;
+      const face = o.facing ?? (o.facingAngle != null ? Math.sign(cos(o.facingAngle)) :
+        u.facing ?? (u.facingAngle != null ? Math.sign(cos(u.facingAngle)) : enemy ? -1 : 1));
+      const left = !big && (face === 'left' || face === -1 || (typeof face === 'number' && cos(face) < 0));
+      const sc = Number(o.scale ?? u.scale) || 1;
+      const bob = Number(o.bob ?? u.bob ?? (anchored ? 0 : flying ? 1.8 * pulse : .51 * pulse)) || 0;
+      const lunge = melee.has(id) ? hit : 0;
+      c.save();
+      try {
+        c.lineCap = c.lineJoin = 'round';
+        c.translate(Number(o.x ?? u.x) || 0, Number(o.y ?? u.y) || 0);
+        c.scale(left ? -sc : sc, sc);
+        base(big, flying);
+        c.translate(lunge * 2.1, bob - (u.moveProgress < 1 ? 0 : 1.9 * Math.abs(stride)) + lunge * .7);
+        c.rotate(stride * .086 + lunge * .099);
+        if (!anchored) c.scale(1, 1 - Math.max(-2, Math.min(2, bob)) * .014);
+        body(id, enemy);
+      } finally { c.restore(); }
+    };
   }
 
-  function drawCitadel(ctx, citadel, opts) {
-    opts = opts || {};
-    const obj = citadel && typeof citadel === 'object' ? citadel : null;
-    let raceId = typeof citadel === 'string' ? citadel : pick(opts, ['raceId', 'race'], null);
-    if (!raceId && obj) raceId = pick(obj, ['raceId', 'race', 'sprite'], 'human');
-    if (!CITADELS[raceId]) raceId = 'human';
-    const team = pick(opts, ['team'], pick(obj, ['team'], 'player'));
-    const star = normStar(pick(opts, ['star'], pick(obj, ['star'], 1)));
-    const time = Number(pick(opts, ['time', 't'], pick(obj, ['time'], 0))) || 0;
-    const atk = normAtk(pick(opts, ['atkAnim', 'attackAnim'], pick(obj, ['atkAnim', 'attackAnim'], 0)));
-    const P = teamPal(team);
-
-    ctx.save();
-    applyPlacement(ctx, opts);
-    begin(ctx);
-    drawStarBase(ctx, star, P, time, true);
-    CITADELS[raceId](ctx, star, P, time, atk);
-    // crown sits above the tallest tier; star 3 models already reach high, so lift it
-    const crownY = star >= 3 ? -60 : -44;
-    drawStarCrown(ctx, star, time, crownY, true);
-    ctx.restore();
+  function render(ctx, subject, opts, big) {
+    const u = typeof subject === 'string' ? {} : subject || {};
+    const o = opts || {};
+    const ids = big ? citadelIds : unitIds;
+    const candidates = big ? [o.raceId, o.race, subject, u.raceId, u.race, u.sprite, u.id] :
+      [o.sprite, o.typeId, o.id, subject, u.sprite, u.typeId, u.id];
+    const id = candidates.find(v => ids.includes(v)) || (big ? 'human' : 'human_footman');
+    let draw = painters.get(ctx);
+    if (!draw) { draw = painter(ctx); painters.set(ctx, draw); }
+    draw(id, u, o, big);
   }
-
   const api = {
-    drawUnit: drawUnit,
-    drawCitadel: drawCitadel,
-    unitIds: Object.keys(UNITS),
-    citadelIds: Object.keys(CITADELS),
-    version: '1.0.0'
+    drawUnit(ctx, unit, opts) { render(ctx, unit, opts, false); },
+    drawCitadel(ctx, citadel, opts) { render(ctx, citadel, opts, true); },
+    unitIds: Object.freeze(unitIds), citadelIds: Object.freeze(citadelIds), version: '2.0.0'
   };
-
   global.HEX_UNIT_MODELS = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(typeof window === 'undefined' ? globalThis : window);
