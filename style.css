@@ -262,7 +262,7 @@ html, body {
 .reset-view-btn {
   position: absolute;
   right: 10px;
-  bottom: 10px;
+  bottom: 130px;
   z-index: 12;
   padding: 5px 10px;
   border-radius: 999px;

@@ -2450,17 +2450,7 @@
       hopArc = Math.sin(mp * Math.PI) * 9 * s;
     }
 
-    // Keep wide models and their badges inside the canvas near the side edges.
-    if (window.HEX_UNIT_MODELS && ctx.canvas) {
-      const transform = ctx.getTransform ? ctx.getTransform() : null;
-      const sx = transform && transform.a > 0 ? transform.a : 1;
-      const left = transform ? -transform.e / sx : 0;
-      const right = left + ctx.canvas.width / sx;
-      const margin = (unit.isCitadel ? 31 : 27) * s * pop;
-      // While zoomed, only nudge units whose center is still on screen.
-      const centerVisible = right - left <= 0 || drawX >= left && drawX <= right;
-      if (right - left > margin * 2 && centerVisible) drawX = Math.max(left + margin, Math.min(right - margin, drawX));
-    }
+    // Keep units anchored accurately to their world hex centers on the pannable large map.
 
     ctx.save();
     ctx.translate(drawX, drawY - 4 * s + bounce - hopArc);
@@ -3120,6 +3110,218 @@
     }
   }
 
+
+  // ==================== OFFSCREEN STATIC TERRAIN CACHE ====================
+  let terrainCache = {
+    canvas: null,
+    key: '',
+    originX: 0,
+    originY: 0,
+    width: 0,
+    height: 0,
+    riverSpines: []
+  };
+
+  function computeRiverSpines(state, isoY) {
+    const islands = state.obstacleIslands || [];
+    const r = state.hexR;
+    const lift = r * 0.16;
+    const spines = [];
+    for (let idx = 0; idx < islands.length; idx++) {
+      const comp = islands[idx];
+      if (!comp || comp.length < 4) { spines.push([]); continue; }
+      const rowGroups = new Map();
+      for (const t of comp) {
+        if (!rowGroups.has(t.row)) rowGroups.set(t.row, []);
+        rowGroups.get(t.row).push(t);
+      }
+      const sortedRows = Array.from(rowGroups.keys()).sort((a, b) => a - b);
+      if (sortedRows.length < 4) { spines.push([]); continue; }
+      const innerRows = sortedRows.slice(1, sortedRows.length - 1);
+      const spine = innerRows.map((rw, k) => {
+        const arr = rowGroups.get(rw);
+        const avgX = arr.reduce((s, u) => s + u.x, 0) / arr.length;
+        const avgY = arr.reduce((s, u) => s + u.y, 0) / arr.length - lift;
+        const sway = Math.sin(k * 0.95 + idx * 2.4) * r * 0.24;
+        return { x: avgX + sway, y: avgY };
+      });
+      spines.push(spine);
+    }
+    return spines;
+  }
+
+  function ensureTerrainCache(state, isoY) {
+    const b = state.boardBounds;
+    if (!b || !state.tiles.length) return null;
+    const pad = Math.ceil(state.hexR * 1.45);
+    const wWorld = b.width + pad * 2;
+    const hWorld = b.height + pad * 2;
+    const rawDpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Cap offscreen canvas to ~2200px max dimension for smooth mobile GPU memory
+    const maxScale = Math.min(rawDpr, 2200 / Math.max(wWorld, hWorld));
+    const key = [state.tiles.length, state.hexR.toFixed(1), isoY.toFixed(3), Math.round(b.minX), Math.round(b.minY), maxScale.toFixed(2)].join('_');
+    if (terrainCache.canvas && terrainCache.key === key) return terrainCache;
+
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(wWorld * maxScale));
+    c.height = Math.max(1, Math.round(hWorld * maxScale));
+    const octx = c.getContext('2d');
+    octx.setTransform(maxScale, 0, 0, maxScale, 0, 0);
+    const ox = b.minX - pad;
+    const oy = b.minY - pad;
+    octx.translate(-ox, -oy);
+
+    // 1. Rich coastal shallow turquoise halo, stylized white foam shoreline & deep island cliff drop shadow
+    const r = state.hexR;
+    const depth = r * 0.34;
+    octx.save();
+    octx.fillStyle = 'rgba(72, 200, 245, 0.16)';
+    for (const t of state.tiles) {
+      tracePoly(octx, hexPoints(t.x, t.y + depth * 0.5, r * 1.32, isoY));
+      octx.fill();
+    }
+    octx.fillStyle = 'rgba(186, 242, 255, 0.28)';
+    for (const t of state.tiles) {
+      tracePoly(octx, hexPoints(t.x, t.y + depth * 0.45, r * 1.15, isoY));
+      octx.fill();
+    }
+    octx.fillStyle = 'rgba(5, 14, 30, 0.46)';
+    for (const t of state.tiles) {
+      tracePoly(octx, hexPoints(t.x, t.y + depth * 1.55, r * 1.03, isoY));
+      octx.fill();
+    }
+    octx.restore();
+
+    // 2. All playable tiles rendered in neutral base terrain (golden sand, ivory cobblestone, noble base courtyard)
+    for (const tile of state.sortedTiles) {
+      if (tile.obstacle) continue;
+      const neutralTile = Object.assign({}, tile, { owner: 'neutral', flipAnim: 0 });
+      drawHexTile(octx, neutralTile, r, 0, false, null, null, false, isoY);
+    }
+
+    // 3. Cohesive multi-tiered Warcraft jungle highlands (cliffs + seamless emerald plateau + turquoise river + recessed pines/rocks)
+    drawJungleHighlands(octx, state, isoY, 0);
+
+    terrainCache = {
+      canvas: c,
+      key,
+      originX: ox,
+      originY: oy,
+      width: wWorld,
+      height: hWorld,
+      riverSpines: computeRiverSpines(state, isoY)
+    };
+    return terrainCache;
+  }
+
+  function drawRiverShimmer(ctx, spines, r, time) {
+    if (!spines || spines.length === 0) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(224, 247, 255, 0.72)';
+    ctx.lineWidth = Math.max(1.6, r * 0.085);
+    ctx.setLineDash([r * 0.30, r * 0.46]);
+    for (let idx = 0; idx < spines.length; idx++) {
+      const spine = spines[idx];
+      if (!spine || spine.length < 2) continue;
+      ctx.beginPath();
+      ctx.moveTo(spine[0].x, spine[0].y);
+      for (let i = 1; i < spine.length - 1; i++) {
+        const mx = (spine[i].x + spine[i + 1].x) * 0.5;
+        const my = (spine[i].y + spine[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(spine[i].x, spine[i].y, mx, my);
+      }
+      ctx.lineTo(spine[spine.length - 1].x, spine[spine.length - 1].y);
+      ctx.lineDashOffset = -(time * 16 + idx * 24);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawMinimap(ctx, state, w, h) {
+    const b = state.boardBounds;
+    if (!b || !state.tiles.length) return;
+    const mmW = w < 410 ? 90 : 98;
+    const mmH = w < 410 ? 112 : 122;
+    const mx = w - mmW - 10;
+    const my = h - mmH - 10;
+    const pad = 7;
+    const scale = Math.min((mmW - pad * 2) / b.width, (mmH - pad * 2) / b.height);
+    const offX = mx + (mmW - b.width * scale) / 2;
+    const offY = my + (mmH - b.height * scale) / 2;
+
+    state.minimapRect = { x: mx, y: my, w: mmW, h: mmH, scale, offX, offY };
+
+    ctx.save();
+    drawRoundRect(ctx, mx, my, mmW, mmH, 10);
+    ctx.fillStyle = 'rgba(11, 23, 44, 0.84)';
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(255, 213, 107, 0.78)';
+    ctx.stroke();
+
+    // Clip inside rounded minimap frame
+    drawRoundRect(ctx, mx + 1.5, my + 1.5, mmW - 3, mmH - 3, 8.5);
+    ctx.clip();
+
+    const dotR = Math.max(1.8, state.hexR * scale * 0.92);
+    for (const t of state.tiles) {
+      const tx = offX + (t.x - b.minX) * scale;
+      const ty = offY + (t.y - b.minY) * scale;
+      if (t.obstacle) {
+        ctx.fillStyle = '#2f7a44';
+      } else if (t.owner === 'player') {
+        ctx.fillStyle = '#3b82f6';
+      } else if (t.owner === 'enemy') {
+        ctx.fillStyle = '#ef4444';
+      } else if (t.lane === 'mid') {
+        ctx.fillStyle = '#ddd4c0';
+      } else {
+        ctx.fillStyle = '#d4aa5a';
+      }
+      ctx.fillRect(tx - dotR, ty - dotR * 0.85, dotR * 2, dotR * 1.7);
+    }
+
+    // Live unit pips & Citadels
+    for (const t of state.tiles) {
+      if (!t.unit) continue;
+      const tx = offX + (t.x - b.minX) * scale;
+      const ty = offY + (t.y - b.minY) * scale;
+      ctx.beginPath();
+      if (t.unit.isCitadel) {
+        ctx.arc(tx, ty, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = t.unit.team === 'player' ? '#93c5fd' : '#fca5a5';
+        ctx.fill();
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = '#fde047';
+        ctx.stroke();
+      } else {
+        ctx.arc(tx, ty, 1.7, 0, Math.PI * 2);
+        ctx.fillStyle = t.unit.team === 'player' ? '#e0f2fe' : '#fecaca';
+        ctx.fill();
+      }
+    }
+
+    // White camera viewport rectangle showing current visible area
+    const cam = state.cam || { zoom: 1, panX: 0, panY: 0 };
+    const tlX = (0 - w / 2 - cam.panX) / cam.zoom + w / 2;
+    const tlY = (0 - h / 2 - cam.panY) / cam.zoom + h / 2;
+    const brX = (w - w / 2 - cam.panX) / cam.zoom + w / 2;
+    const brY = (h - h / 2 - cam.panY) / cam.zoom + h / 2;
+    const vx = offX + (tlX - b.minX) * scale;
+    const vy = offY + (tlY - b.minY) * scale;
+    const vw = (brX - tlX) * scale;
+    const vh = (brY - tlY) * scale;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(vx, vy, vw, vh);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(vx, vy, vw, vh);
+
+    ctx.restore();
+  }
+
   function renderFrame(ctx, state, w, h) {
     const t = state.elapsed;
     const isoY = state.isoY || ISO_Y;
@@ -3141,26 +3343,37 @@
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-w / 2, -h / 2);
 
-    drawBoardShoreline(ctx, state, isoY);
+    // 1. Blit pre-rendered high-detail static island terrain in a single drawImage call
+    const cache = ensureTerrainCache(state, isoY);
+    if (cache && cache.canvas) {
+      ctx.drawImage(cache.canvas, cache.originX, cache.originY, cache.width, cache.height);
+      drawRiverShimmer(ctx, cache.riverSpines, state.hexR, t);
+    } else {
+      drawBoardShoreline(ctx, state, isoY);
+    }
 
     const emptyBlueCount = state.countEmptyPlayerHexes();
     const playerPopulation = global.__HEX_GAME__ && global.__HEX_GAME__.getPopulation ? global.__HEX_GAME__.getPopulation('player') : null;
     const popFull = !!playerPopulation && playerPopulation.pop >= playerPopulation.cap;
     const canShowUpgrade = popFull || emptyBlueCount <= 5 || state.gold >= 190;
 
-    // Draw playable hex tiles (lanes & bases)
+    // 2. Dynamic pass: owned territory tiles, flip animations, cost badges, and chests
     for (const tile of state.sortedTiles) {
       if (tile.obstacle) continue;
-      const ownerRaceId = tile.owner === 'player' ? state.playerRaceId : (tile.owner === 'enemy' ? state.enemyRaceId : null);
-      const isFront = tile.owner === 'player' && !tile.unit && state.isFrontlineHex(tile);
-      const tileCost = (tile.owner === 'player' && !tile.unit) ? (popFull ? '满员' : state.getTileSummonCost(tile)) : null;
-      const tileAffordable = !popFull && tileCost != null && state.gold >= tileCost;
-      drawHexTile(ctx, tile, state.hexR, t, tileAffordable, tileCost, ownerRaceId, isFront, isoY);
+      const needsDynamicTile = !cache || tile.owner !== 'neutral' || tile.flipAnim > 0;
+      if (needsDynamicTile) {
+        const ownerRaceId = tile.owner === 'player' ? state.playerRaceId : (tile.owner === 'enemy' ? state.enemyRaceId : null);
+        const isFront = tile.owner === 'player' && !tile.unit && state.isFrontlineHex(tile);
+        const tileCost = (tile.owner === 'player' && !tile.unit) ? (popFull ? '满员' : state.getTileSummonCost(tile)) : null;
+        const tileAffordable = !popFull && tileCost != null && state.gold >= tileCost;
+        drawHexTile(ctx, tile, state.hexR, t, tileAffordable, tileCost, ownerRaceId, isFront, isoY);
+      }
       if (tile.chest && !tile.unit) drawChest(ctx, tile, state.hexR, t);
     }
 
-    // Draw cohesive continuous jungle highlands (2 islands, no lane text labels)
-    drawJungleHighlands(ctx, state, isoY, t);
+    if (!cache) {
+      drawJungleHighlands(ctx, state, isoY, t);
+    }
 
     drawPlaguePools(ctx, state.plaguePools, state.hexR, t);
 
@@ -3205,6 +3418,9 @@
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
     }
+
+    // Screen-space interactive minimap
+    drawMinimap(ctx, state, w, h);
 
     ctx.restore();
   }
