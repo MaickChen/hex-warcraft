@@ -10,7 +10,7 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 25%, #2b5876 0%, #162436 100%);
+  background: radial-gradient(circle at 50% 25%, #19341e 0%, #122717 100%);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
   display: flex;
   align-items: center;
@@ -25,7 +25,7 @@ html, body {
   max-height: 920px;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #5cc8ff 0%, #8be0ff 18%, #77d47b 45%, #4da857 100%);
+  background: linear-gradient(180deg, #19341e 0%, #122717 100%);
   overflow: hidden;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
 }

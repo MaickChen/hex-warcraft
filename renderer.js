@@ -3255,7 +3255,7 @@
 
     ctx.save();
     drawRoundRect(ctx, mx, my, mmW, mmH, 10);
-    ctx.fillStyle = 'rgba(11, 23, 44, 0.84)';
+    ctx.fillStyle = usePaintedMap(state) ? woodlandGradient(ctx, my, mmH) : 'rgba(11, 23, 44, 0.84)';
     ctx.fill();
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = 'rgba(255, 213, 107, 0.78)';
@@ -3266,9 +3266,21 @@
     ctx.clip();
 
     const dotR = Math.max(1.8, state.hexR * scale * 0.92);
+    const paintedMinimap = usePaintedMap(state);
+    if (paintedMinimap) {
+      const rect = paintedMapRect(state, state.isoY || ISO_Y);
+      const mapX = offX + (rect.x - b.minX) * scale;
+      const mapY = offY + (rect.y - b.minY) * scale;
+      drawWoodlandExtension(ctx, mx, my, mmW, mmH, mapX, mapY, rect.w / 1200 * 0.82 * scale);
+      ctx.drawImage(paintedFeathered || paintedMapImage,
+        offX + (rect.x - b.minX) * scale,
+        offY + (rect.y - b.minY) * scale,
+        rect.w * scale, rect.h * scale);
+    }
     for (const t of state.tiles) {
       const tx = offX + (t.x - b.minX) * scale;
       const ty = offY + (t.y - b.minY) * scale;
+      if (paintedMinimap && (t.obstacle || (t.owner !== 'player' && t.owner !== 'enemy'))) continue;
       if (t.obstacle) {
         ctx.fillStyle = '#2f7a44';
       } else if (t.owner === 'player') {
@@ -3322,6 +3334,263 @@
     ctx.restore();
   }
 
+
+  // ==================== HAND-PAINTED MAP ====================
+  // Coordinates are relative to the uncentered 13x22 world grid at hex radius 34.
+  const PAINTED_MAP = {
+    bgX: -108.6704,
+    bgY: -112.5519,
+    bgW: 947.1480,
+    bgH: 1204.6267
+  };
+  const paintedMapImage = new Image();
+  let paintedMapReady = false;
+  let paintedFeathered = null;
+  let woodlandTile = null;
+
+  function preparePaintedWoodland(img) {
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const layer = document.createElement('canvas');
+    layer.width = iw;
+    layer.height = ih;
+    const g = layer.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'destination-in';
+
+    // Feather only the outer forest margins, leaving the battlefield opaque.
+    // Fill the whole canvas because destination-in clears pixels outside the fill.
+    for (let axis = 0; axis < 2; axis++) {
+      const grad = axis === 0
+        ? g.createLinearGradient(0, 0, iw, 0)
+        : g.createLinearGradient(0, 0, 0, ih);
+      const edge = 0.055;
+      for (let n = 0; n <= 8; n++) {
+        const u = n / 8;
+        const alpha = (u * u * (3 - 2 * u)).toFixed(4);
+        grad.addColorStop(u * edge, 'rgba(0,0,0,' + alpha + ')');
+        if (u < 1) grad.addColorStop(1 - u * edge, 'rgba(0,0,0,' + alpha + ')');
+      }
+      grad.addColorStop(0.5, 'rgba(0,0,0,1)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, iw, ih);
+    }
+
+    // Build a repeating woodland texture from forest-only areas of the artwork.
+    const size = 512;
+    const wood = document.createElement('canvas');
+    wood.width = wood.height = size;
+    const wg = wood.getContext('2d');
+    wg.fillStyle = '#19341e';
+    wg.fillRect(0, 0, size, size);
+
+    const sources = [
+      [0, 0, 210 / 1200],
+      [0, 0, 190 / 1200],
+      [0, 10 / 1600, 180 / 1200],
+      [10 / 1200, 0, 170 / 1200]
+    ];
+    const stamps = sources.map(([sx, sy, sw], index) => {
+      const stamp = document.createElement('canvas');
+      stamp.width = stamp.height = 256;
+      const sg = stamp.getContext('2d');
+      if (index % 2) {
+        sg.translate(256, 0);
+        sg.scale(-1, 1);
+      }
+      sg.drawImage(img, sx * iw, sy * ih, sw * iw, sw * iw, 0, 0, 256, 256);
+      sg.setTransform(1, 0, 0, 1, 0, 0);
+      sg.globalCompositeOperation = 'destination-in';
+      const fade = sg.createRadialGradient(128, 128, 65, 128, 128, 128);
+      fade.addColorStop(0, 'rgba(0,0,0,1)');
+      fade.addColorStop(1, 'rgba(0,0,0,0)');
+      sg.fillStyle = fade;
+      sg.fillRect(0, 0, 256, 256);
+      return stamp;
+    });
+
+    // Base layer and overlapping wrapped stamps keep the repeated texture seamless.
+    const base = sources[0];
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 2; col++) {
+        wg.save();
+        wg.translate(col * 256 + (col ? 256 : 0), row * 256 + (row ? 256 : 0));
+        wg.scale(col ? -1 : 1, row ? -1 : 1);
+        wg.drawImage(img, base[0] * iw, base[1] * ih, base[2] * iw, base[2] * iw, 0, 0, 256, 256);
+        wg.restore();
+      }
+    }
+    const centers = [[128, 128], [384, 128], [0, 256], [256, 256], [128, 384], [384, 384], [0, 0], [256, 0]];
+    centers.forEach(([x, y], index) => {
+      for (let oy = -1; oy <= 1; oy++) {
+        for (let ox = -1; ox <= 1; ox++) {
+          wg.drawImage(stamps[(index * 3 + 1) % stamps.length], x + ox * size - 128, y + oy * size - 128);
+        }
+      }
+    });
+    wg.fillStyle = 'rgba(18, 39, 23, 0.20)';
+    wg.fillRect(0, 0, size, size);
+    paintedFeathered = layer;
+    woodlandTile = wood;
+  }
+
+  paintedMapImage.decoding = 'async';
+  paintedMapImage.onload = () => {
+    try {
+      preparePaintedWoodland(paintedMapImage);
+    } catch (err) {
+      paintedFeathered = null;
+      woodlandTile = null;
+    }
+    paintedMapReady = true;
+  };
+  paintedMapImage.onerror = () => {
+    paintedMapReady = false;
+  };
+  paintedMapImage.src = 'assets/map-bg-13x22.webp?v=20261231v12';
+
+  function drawWoodlandExtension(ctx, x, y, w, h, originX, originY, scale) {
+    if (!woodlandTile) return;
+    const pattern = ctx.createPattern(woodlandTile, 'repeat');
+    if (!pattern || !pattern.setTransform || typeof DOMMatrix === 'undefined') return;
+    pattern.setTransform(new DOMMatrix([scale, 0, 0, scale, originX, originY]));
+    ctx.fillStyle = pattern;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  function woodlandGradient(ctx, y, h) {
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    grad.addColorStop(0, '#19341e');
+    grad.addColorStop(1, '#122717');
+    return grad;
+  }
+
+  function usePaintedMap(state) {
+    return paintedMapReady && state.tiles && state.tiles.length === 266;
+  }
+
+  function paintedMapRect(state, isoY) {
+    const t = state.tiles[0];
+    const r = state.hexR;
+    const k = r / 34;
+    const ky = (r * isoY) / (34 * 0.86);
+    const dx = Math.sqrt(3) * r;
+    const ox = t.x - (t.col * dx + (t.row % 2 ? dx / 2 : 0));
+    const oy = t.y - t.row * 1.5 * r * isoY;
+    return {
+      x: ox + PAINTED_MAP.bgX * k,
+      y: oy + PAINTED_MAP.bgY * ky,
+      w: PAINTED_MAP.bgW * k,
+      h: PAINTED_MAP.bgH * ky
+    };
+  }
+
+  function drawPaintedTerritory(ctx, state, isoY, time, popFull) {
+    const r = state.hexR;
+    const index = new Map();
+    for (const t of state.tiles) index.set(t.col + ',' + t.row, t);
+    const zoom = (state.cam && state.cam.zoom) || 1;
+    const lineScale = Math.max(1, 0.78 / zoom);
+    const badges = [];
+
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    for (const team of ['player', 'enemy']) {
+      const blue = team === 'player';
+      const owned = state.sortedTiles.filter(t => !t.obstacle && t.owner === team);
+      ctx.beginPath();
+      for (const t of owned) {
+        const pts = hexPoints(t.x, t.y, r, isoY);
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < 6; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+      }
+      ctx.fillStyle = blue ? 'rgba(28, 126, 255, 0.30)' : 'rgba(232, 46, 62, 0.30)';
+      ctx.fill();
+
+      // Subtle internal seams preserve readability without covering the painting.
+      ctx.strokeStyle = blue ? 'rgba(150, 215, 255, 0.32)' : 'rgba(255, 177, 165, 0.32)';
+      ctx.lineWidth = 0.85 * lineScale;
+      ctx.stroke();
+
+      ctx.beginPath();
+      let edges = 0;
+      for (const t of owned) {
+        const odd = t.row % 2 === 1;
+        const west = odd ? t.col : t.col - 1;
+        const east = odd ? t.col + 1 : t.col;
+        const neighbors = [
+          [t.col + 1, t.row],
+          [east, t.row + 1],
+          [west, t.row + 1],
+          [t.col - 1, t.row],
+          [west, t.row - 1],
+          [east, t.row - 1]
+        ];
+        const pts = hexPoints(t.x, t.y, r, isoY);
+        for (let i = 0; i < 6; i++) {
+          const n = neighbors[i];
+          const nb = index.get(n[0] + ',' + n[1]);
+          if (!nb || nb.owner !== team) {
+            const a = pts[i], b = pts[(i + 1) % 6];
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            edges++;
+          }
+        }
+      }
+      if (edges) {
+        ctx.strokeStyle = blue ? 'rgba(35, 155, 255, 0.18)' : 'rgba(255, 60, 65, 0.18)';
+        ctx.lineWidth = 10 * lineScale;
+        ctx.stroke();
+        ctx.strokeStyle = blue ? 'rgba(55, 180, 255, 0.32)' : 'rgba(255, 80, 75, 0.32)';
+        ctx.lineWidth = 5.5 * lineScale;
+        ctx.stroke();
+        ctx.strokeStyle = blue ? '#8de5ff' : '#ff9b87';
+        ctx.lineWidth = 2.1 * lineScale;
+        ctx.stroke();
+      }
+    }
+
+    for (const t of state.sortedTiles) {
+      if (t.obstacle) continue;
+      if (t.flipAnim > 0) {
+        tracePoly(ctx, hexPoints(t.x, t.y, r * 0.96, isoY));
+        ctx.fillStyle = 'rgba(255, 255, 255, ' + (Math.sin(Math.min(1, t.flipAnim) * Math.PI) * 0.16).toFixed(3) + ')';
+        ctx.fill();
+      }
+      if (t.owner === 'player' && !t.unit) {
+        const cost = popFull ? '满员' : state.getTileSummonCost(t);
+        const affordable = !popFull && cost != null && state.gold >= cost;
+        const front = state.isFrontlineHex(t);
+        if (affordable) {
+          const pulse = 0.30 + 0.25 * Math.sin(time * 5 + t.q * 0.7 + t.r * 0.9);
+          tracePoly(ctx, hexPoints(t.x, t.y, r * 0.80, isoY));
+          ctx.strokeStyle = front
+            ? 'rgba(255, 173, 75, ' + pulse.toFixed(2) + ')'
+            : 'rgba(255, 239, 155, ' + pulse.toFixed(2) + ')';
+          ctx.lineWidth = front ? 2 : 1.4;
+          ctx.stroke();
+        }
+        if (cost === '满员') {
+          tracePoly(ctx, hexPoints(t.x, t.y, r * 0.96, isoY));
+          ctx.fillStyle = 'rgba(20, 28, 43, 0.16)';
+          ctx.fill();
+        }
+        if (cost != null) badges.push({ t, cost, affordable, front });
+      }
+    }
+    ctx.restore();
+
+    for (const t of state.sortedTiles) {
+      if (!t.obstacle && t.chest && !t.unit) drawChest(ctx, t, r, time);
+    }
+    for (const b of badges) {
+      drawCostBadge(ctx, b.t.x, b.t.y + 1, b.cost, b.affordable, r, b.front);
+    }
+  }
+
   function renderFrame(ctx, state, w, h) {
     const t = state.elapsed;
     const isoY = state.isoY || ISO_Y;
@@ -3334,8 +3603,14 @@
       ctx.translate(sx, sy);
     }
 
-    // Screen-space ocean backdrop
-    drawBackground(ctx, w, h, t);
+    // Screen-space woodland backdrop
+    const painted = usePaintedMap(state);
+    if (painted) {
+      ctx.fillStyle = woodlandGradient(ctx, 0, h);
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      drawBackground(ctx, w, h, t);
+    }
 
     // World-space camera transform (uniform scale keeps units, buildings, chests, badges, and text 1:1)
     ctx.save();
@@ -3344,8 +3619,15 @@
     ctx.translate(-w / 2, -h / 2);
 
     // 1. Blit pre-rendered high-detail static island terrain in a single drawImage call
-    const cache = ensureTerrainCache(state, isoY);
-    if (cache && cache.canvas) {
+    const cache = painted ? null : ensureTerrainCache(state, isoY);
+    if (painted) {
+      const rect = paintedMapRect(state, isoY);
+      const viewX = (0 - w / 2 - cam.panX) / cam.zoom + w / 2;
+      const viewY = (0 - h / 2 - cam.panY) / cam.zoom + h / 2;
+      drawWoodlandExtension(ctx, viewX, viewY, w / cam.zoom, h / cam.zoom,
+        rect.x, rect.y, rect.w / 1200 * 0.82);
+      ctx.drawImage(paintedFeathered || paintedMapImage, rect.x, rect.y, rect.w, rect.h);
+    } else if (cache && cache.canvas) {
       ctx.drawImage(cache.canvas, cache.originX, cache.originY, cache.width, cache.height);
       drawRiverShimmer(ctx, cache.riverSpines, state.hexR, t);
     } else {
@@ -3358,7 +3640,8 @@
     const canShowUpgrade = popFull || emptyBlueCount <= 5 || state.gold >= 190;
 
     // 2. Dynamic pass: owned territory tiles, flip animations, cost badges, and chests
-    for (const tile of state.sortedTiles) {
+    if (painted) drawPaintedTerritory(ctx, state, isoY, t, popFull);
+    for (const tile of (painted ? [] : state.sortedTiles)) {
       if (tile.obstacle) continue;
       const needsDynamicTile = !cache || tile.owner !== 'neutral' || tile.flipAnim > 0;
       if (needsDynamicTile) {
@@ -3371,7 +3654,7 @@
       if (tile.chest && !tile.unit) drawChest(ctx, tile, state.hexR, t);
     }
 
-    if (!cache) {
+    if (!painted && !cache) {
       drawJungleHighlands(ctx, state, isoY, t);
     }
 
