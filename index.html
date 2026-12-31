@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>艾泽拉斯·六边战</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚔️</text></svg>" />
-  <link rel="stylesheet" href="style.css?v=20261231v13" />
+  <link rel="stylesheet" href="style.css?v=20261231v14b" />
 </head>
 <body>
   <div id="app">
@@ -54,10 +54,10 @@
       <div class="synergy-row">
         <div id="synergy-pill" class="synergy-pill">
           <span class="synergy-dot"></span>
-          <span id="synergy-text">人族羁绊 Lv.0 · 需2战斗单位激活</span>
+          <span id="synergy-text">人族 · 联盟炮台 0/2</span>
         </div>
         <div id="enemy-synergy-pill" class="enemy-synergy-pill hidden">
-          <span id="enemy-synergy-text">敌羁绊 Lv.1</span>
+          <span id="enemy-synergy-text">敌方 · 部落嗜血 1阶</span>
         </div>
       </div>
     </header>
@@ -103,10 +103,11 @@
         <div class="pop-count pop-count-bottom" id="player-pop-count">👥 0/12</div>
       </div>
 
-      <button id="btn-ultimate" class="ult-btn" title="种族大招" disabled>
+      <button id="btn-ultimate" class="ult-btn hero-mode-build" title="英雄祭坛 / 英雄大招">
         <div class="ult-fill" id="ult-fill" style="width:0%"></div>
         <div class="ult-content">
-          <span class="ult-icon" id="ult-icon">❄️</span>
+          <canvas class="ult-portrait hidden" id="ult-portrait" width="72" height="72" aria-hidden="true"></canvas>
+          <span class="ult-icon" id="ult-icon">🏛️</span>
           <div class="ult-meta">
             <span class="ult-name" id="ult-name">暴风雪</span>
             <span class="ult-pct" id="ult-pct">0%</span>
@@ -124,6 +125,24 @@
         <span class="auto-label">自动</span>
       </button>
     </footer>
+
+    <!-- v14 · 英雄祭坛 命运三轮 -->
+    <div id="slot-modal" class="overlay slot-overlay hidden" role="dialog" aria-label="英雄祭坛命运三轮">
+      <div class="slot-machine" id="slot-machine">
+        <div class="slot-lights" aria-hidden="true"></div>
+        <div class="slot-title"><span id="slot-altar-name">国王祭坛</span> · 命运三轮</div>
+        <div class="slot-reels" id="slot-reels">
+          <div class="slot-reel" data-reel="0"><canvas class="slot-strip"></canvas><div class="slot-window-line"></div></div>
+          <div class="slot-reel" data-reel="1"><canvas class="slot-strip"></canvas><div class="slot-window-line"></div></div>
+          <div class="slot-reel" data-reel="2"><canvas class="slot-strip"></canvas><div class="slot-window-line"></div></div>
+        </div>
+        <div class="slot-paytable">
+          <span>各异 1级 · 双同 2级起手半怒</span>
+          <span class="slot-jackpot-rule">三同 / 圣徽 3级 · 降临即满怒</span>
+        </div>
+        <div class="slot-result" id="slot-result">转动中… 点击任意处立即停止</div>
+      </div>
+    </div>
 
     <!-- Start / Race Selection Overlay -->
     <div id="race-modal" class="overlay">
@@ -202,9 +221,10 @@
     </div>
   </div>
 
-  <script src="races.js?v=20261231v13"></script>
-  <script src="unit-models.js?v=20261231v13"></script>
-  <script src="renderer.js?v=20261231v13"></script>
-  <script src="game.js?v=20261231v13"></script>
+  <script src="races.js?v=20261231v14b"></script>
+  <script src="unit-models.js?v=20261231v14b"></script>
+  <script src="hero-models.js?v=20261231v14b"></script>
+  <script src="renderer.js?v=20261231v14b"></script>
+  <script src="game.js?v=20261231v14b"></script>
 </body>
 </html>

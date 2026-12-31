@@ -49,7 +49,7 @@
       starsLabel: '★☆☆☆☆',
       tierClass: 'stage-1',
       enemyRace: 'orc',
-      brief: '常规三路对称开局，稳步抽兵采金、熟悉人口与升星节奏！',
+      brief: '三路对称开局，抽兵采金，熟悉人口与升星！',
       hpMult: 0.90, dmgMult: 0.84, citadelHpMult: 1.25, enemyCitadelStar: 1,
       startGold: 75, passiveIncome: 11, mineMult: 0.85, targetMines: 2,
       maxUnits: 11, thinkInterval: 1.95, openingDelay: 4.5, extraRedFlip: 0,
@@ -71,7 +71,7 @@
       starsLabel: '★★☆☆☆',
       tierClass: 'stage-2',
       enemyRace: 'human',
-      brief: '敌方已占领中路桥头并架设双圣光箭塔，建议从上下两路包抄拆塔！',
+      brief: '敌方双圣光箭塔封锁中路，从上下两路包抄拆塔！',
       hpMult: 0.95, dmgMult: 0.89, citadelHpMult: 1.38, enemyCitadelStar: 1,
       startGold: 90, passiveIncome: 13, mineMult: 0.90, targetMines: 2,
       maxUnits: 12, thinkInterval: 1.80, openingDelay: 4.2, extraRedFlip: 1,
@@ -97,7 +97,7 @@
       starsLabel: '★★★☆☆',
       tierClass: 'stage-3',
       enemyRace: 'orc',
-      brief: '敌方狼骑重兵压制上下两翼、中路放空；Boss「地狱咆哮酋长」亲自督战！',
+      brief: '狼骑压制两翼，Boss「地狱咆哮酋长」亲自督战！',
       hpMult: 1.00, dmgMult: 0.94, citadelHpMult: 1.48, enemyCitadelStar: 1,
       startGold: 100, passiveIncome: 14, mineMult: 0.95, targetMines: 2,
       maxUnits: 13, thinkInterval: 1.65, openingDelay: 4.0, extraRedFlip: 1,
@@ -139,7 +139,7 @@
       starsLabel: '★★★☆☆',
       tierClass: 'stage-3',
       enemyRace: 'nightelf',
-      brief: '上下路拐角刷新 60 金双倍巨额宝箱！敌方暗夜游侠已抢占边路，速争经济！',
+      brief: '上下路刷新60金双倍宝箱，速与暗夜游侠争夺！',
       hpMult: 1.06, dmgMult: 1.00, citadelHpMult: 1.56, enemyCitadelStar: 1,
       startGold: 110, passiveIncome: 15, mineMult: 1.0, targetMines: 2,
       maxUnits: 14, thinkInterval: 1.52, openingDelay: 3.8, extraRedFlip: 1,
@@ -168,7 +168,7 @@
       starsLabel: '★★★☆☆',
       tierClass: 'stage-4',
       enemyRace: 'undead',
-      brief: '敌方中路起手双通灵塔与绞肉车毒阵，善用远程集火与大招撕开防线！',
+      brief: '中路双通灵塔与绞肉车毒阵，用远程和英雄大招突破！',
       hpMult: 1.12, dmgMult: 1.06, citadelHpMult: 1.66, enemyCitadelStar: 1,
       startGold: 120, passiveIncome: 16, mineMult: 1.05, targetMines: 3,
       maxUnits: 15, thinkInterval: 1.42, openingDelay: 3.6, extraRedFlip: 2,
@@ -197,7 +197,7 @@
       starsLabel: '★★★★☆',
       tierClass: 'stage-4',
       enemyRace: 'nightelf',
-      brief: '敌方主城 ★2 远古之树起步，双守护古树前压；Boss「远古树王」擅长缠绕与群疗！',
+      brief: '★2 远古之树与双古树前压，Boss「远古树王」善缠绕群疗！',
       hpMult: 1.18, dmgMult: 1.10, citadelHpMult: 1.55, enemyCitadelStar: 2,
       startGold: 135, passiveIncome: 18, mineMult: 1.10, targetMines: 3,
       maxUnits: 16, thinkInterval: 1.32, openingDelay: 3.4, extraRedFlip: 2,
@@ -237,7 +237,7 @@
       starsLabel: '★★★★☆',
       tierClass: 'stage-4',
       enemyRace: 'human',
-      brief: '敌方后排起手双迫击炮 + 双圣光塔重火力网，★2 步兵护卫，需升星硬抗推进！',
+      brief: '双迫击炮加双圣光塔火力网，升星硬抗推进！',
       hpMult: 1.24, dmgMult: 1.15, citadelHpMult: 1.65, enemyCitadelStar: 2,
       startGold: 145, passiveIncome: 19, mineMult: 1.15, targetMines: 3,
       maxUnits: 17, thinkInterval: 1.22, openingDelay: 3.2, extraRedFlip: 2,
@@ -267,7 +267,7 @@
       starsLabel: '★★★★☆',
       tierClass: 'stage-5',
       enemyRace: 'human',
-      brief: '敌方三路 ★2 精锐先头部队全线压进，Boss「圣光大领主」携圣盾与圣锤降临！',
+      brief: '三路 ★2 精锐压进，Boss「圣光大领主」携圣盾圣锤降临！',
       hpMult: 1.30, dmgMult: 1.20, citadelHpMult: 1.75, enemyCitadelStar: 2,
       startGold: 160, passiveIncome: 21, mineMult: 1.20, targetMines: 3,
       maxUnits: 18, thinkInterval: 1.12, openingDelay: 3.0, extraRedFlip: 2,
@@ -310,7 +310,7 @@
       starsLabel: '★★★★★',
       tierClass: 'stage-5',
       enemyRace: 'orc',
-      brief: '敌方已占领全图 35% 领地，★2 主城携三路重兵压境！终战前的逆风地狱试炼！',
+      brief: '敌方已占 35% 领地，★2 主城携三路重兵压境！',
       hpMult: 1.38, dmgMult: 1.26, citadelHpMult: 1.90, enemyCitadelStar: 2,
       startGold: 185, passiveIncome: 24, mineMult: 1.25, targetMines: 3,
       maxUnits: 20, thinkInterval: 0.98, openingDelay: 2.6, extraRedFlip: 3,
@@ -347,7 +347,7 @@
       starsLabel: '★★★★★+',
       tierClass: 'stage-boss',
       enemyRace: 'undead',
-      brief: '终极 Boss「巫妖王 · 阿尔萨斯」坐镇 ★3 黑色城堡！双阶段冰霜与天灾技能，倾尽全力决战！',
+      brief: '终极 Boss「巫妖王」坐镇 ★3 黑色城堡，双阶段决战！',
       hpMult: 1.48, dmgMult: 1.34, citadelHpMult: 1.95, enemyCitadelStar: 3,
       startGold: 220, passiveIncome: 28, mineMult: 1.32, targetMines: 3,
       maxUnits: 24, thinkInterval: 0.85, openingDelay: 2.2, extraRedFlip: 3,
@@ -600,6 +600,7 @@
 
     canTileRollMine(tile, team) {
       if (!tile) return false;
+      if (tile.isAltarSite) return false;
       const ownCit = team === 'player' ? tileAtColRow(P_CIT[0], P_CIT[1]) : tileAtColRow(E_CIT[0], E_CIT[1]);
       const oppCit = team === 'player' ? tileAtColRow(E_CIT[0], E_CIT[1]) : tileAtColRow(P_CIT[0], P_CIT[1]);
       const enemyTeam = team === 'player' ? 'enemy' : 'player';
@@ -714,7 +715,13 @@
     stageModal: document.getElementById('stage-modal'),
     stageModalSub: document.getElementById('stage-modal-sub'),
     stageList: document.getElementById('stage-list'),
-    btnCloseStage: document.getElementById('btn-close-stage')
+    btnCloseStage: document.getElementById('btn-close-stage'),
+    ultPortrait: document.getElementById('ult-portrait'),
+    slotModal: document.getElementById('slot-modal'),
+    slotMachine: document.getElementById('slot-machine'),
+    slotReels: document.getElementById('slot-reels'),
+    slotResult: document.getElementById('slot-result'),
+    slotAltarName: document.getElementById('slot-altar-name')
   };
 
   const ctx = dom.canvas.getContext('2d');
@@ -784,7 +791,7 @@
         star = u.star || 1;
         continue;
       }
-      if (u.isBoss) continue;
+      if (u.isBoss || u.isAltar || u.isHero || u.heroSummon) continue;
       pop++;
       if (u.id === 'ud_skeleton') skeletons++;
     }
@@ -1586,6 +1593,12 @@
     }
     const pCitTile = tileAtColRow(P_CIT[0], P_CIT[1]);
     pCitTile.unit = createUnitFromDef(pRace.citadel, 'player', pRace.id, true);
+    setupAltarSite();
+    if (slot.open) {
+      slot.open = false;
+      slot.phase = 'idle';
+      if (dom.slotModal) dom.slotModal.classList.add('hidden');
+    }
 
     // Enemy starting territory (base + stage-specific opening territory)
     const eCoords = [
@@ -1650,7 +1663,7 @@
     const race = RACES[raceId];
     let combatCount = 0;
     for (const t of state.tiles) {
-      if (t.unit && t.unit.team === team && !t.unit.isCitadel && t.unit.kind !== 'mine') {
+      if (t.unit && t.unit.team === team && !t.unit.isCitadel && t.unit.kind !== 'mine' && !t.unit.isAltar) {
         combatCount++;
       }
     }
@@ -1790,6 +1803,7 @@
   function trySummonOnTile(tile) {
     if (state.phase !== 'playing') return false;
     if (!tile || tile.obstacle || tile.owner !== 'player' || tile.unit) return false;
+    if (tile.isAltarSite) return false;
     if (!hasPopulationRoom('player')) return false;
     const isFront = state.isFrontlineHex(tile);
     const cost = state.getTileSummonCost(tile);
@@ -1815,6 +1829,7 @@
   function tryUpgradeTile(tile) {
     if (state.phase !== 'playing') return false;
     if (!tile || !tile.unit || tile.unit.team !== 'player') return false;
+    if (tile.unit.isAltar || tile.unit.isHero) return false;
     const u = tile.unit;
     if (u.star >= 3) return false;
     const cost = state.getUnitUpgradeCost(u);
@@ -1838,7 +1853,7 @@
       SFX.upgrade();
       spawnBurst(tile.x, tile.y - 10, '#facc15', 20, 82, true);
       addFloatingText(tile.x, tile.y - 30, '★' + u.star + ' ' + u.name + '!', '#fde047', 14);
-      showToast('🏰 主城升级为【' + u.name + '】(+收入 +' + u.income + '/s · 人口上限 ' + getPopulation('player').cap + ')');
+      showToast('🏰 主城升级为【' + u.name + '】(+收入 +' + u.income + '/秒 · 人口上限 ' + getPopulation('player').cap + ')');
     } else {
       const hpMult = u.star === 2 ? 1.62 : 1.52;
       const dmgMult = u.star === 2 ? 1.52 : 1.45;
@@ -1888,7 +1903,7 @@
     const syn = getSynergyState('player');
     if (syn.lv > state.lastSynergyLv) {
       state.lastSynergyLv = syn.lv;
-      showToast(syn.race.icon + ' ' + syn.race.synergyName + ' Lv.' + syn.lv + ' 激活！');
+      showToast(syn.race.icon + ' ' + syn.race.synergyName + ' ' + syn.lv + '阶激活！');
     }
   }
 
@@ -1896,7 +1911,7 @@
     let best = null;
     let bestDist = Infinity;
     for (const t of state.tiles) {
-      if (t.unit && t.unit.team !== team) {
+      if (t.unit && t.unit.team !== team && !(t.unit.isAltar && t.unit.altarState !== 'active')) {
         const d = hexDist(fromTile, t);
         if (d <= maxRange && d < bestDist) {
           bestDist = d;
@@ -2279,6 +2294,17 @@
   function applyDamage(targetTile, rawDmg, attackerTeam, attackerRaceId, projMeta) {
     const target = targetTile.unit;
     if (!target || target.team === attackerTeam) return;
+    if (target.isAltar && target.altarState !== 'active') return;
+    if (target.divineShieldTimer > 0) {
+      addFloatingText(targetTile.x, targetTile.y - 20, '无敌!', '#fde047', 11);
+      return;
+    }
+    // Demon Hunter passive 25% dodge
+    if (target.isHero && target.heroId === 'ne_dh' && Math.random() < 0.25) {
+      state.dodgesCount++;
+      addFloatingText(targetTile.x, targetTile.y - 20, '闪避!', '#e9d5ff', 12);
+      return;
+    }
 
     // Night Elf dodge synergy (works for both player and enemy!)
     const defSyn = getSynergyState(target.team);
@@ -2302,6 +2328,17 @@
 
     if (target.bossShieldTimer > 0) dmg *= 0.25;
     if (target.bossFrostArmor) dmg *= 0.75;
+    if (target.avatarTimer > 0) dmg *= 0.6;
+    if (target.frostArmorTimer > 0) {
+      dmg *= 0.7;
+      const atkU = projMeta && projMeta.attackerUnit;
+      if (atkU && atkU.hp > 0) atkU.slowTimer = Math.max(atkU.slowTimer || 0, 1.6);
+    }
+    if (target.bladestormTimer > 0 && projMeta && (projMeta.isSkill || projMeta.isUlt)) dmg *= 0.3;
+    if (projMeta && projMeta.attackerUnit && projMeta.attackerUnit.trueshotTimer > 0 &&
+        (projMeta.attackerUnit.kind === 'ranged' || projMeta.attackerUnit.kind === 'tower' || projMeta.attackerUnit.kind === 'siege')) {
+      dmg *= 1.2;
+    }
     const finalDmg = Math.max(1, Math.round(dmg));
     let remainingDmg = finalDmg;
 
@@ -2339,11 +2376,12 @@
       state.frenzyHits++;
     }
 
+    if (target.hp > 0) target.lastHitBy = (projMeta && projMeta.attackerUnit) || null;
     if (attackerTeam === 'player') {
       state.totalDamage += finalDmg;
-      if (!projMeta || !projMeta.isUlt) addUltEnergy(Math.min(1.8, finalDmg * 0.015));
+      if ((!projMeta || !projMeta.isUlt) && state.heroAlive) addUltEnergy(Math.min(1.8, finalDmg * 0.015));
     } else if (target.team === 'player') {
-      addUltEnergy(Math.min(1.4, finalDmg * 0.010));
+      if (state.heroAlive) addUltEnergy(Math.min(1.4, finalDmg * 0.010));
     }
 
     const isCrit = finalDmg >= 90;
@@ -2417,7 +2455,30 @@
   function handleUnitDeath(tile, killerTeam) {
     const dead = tile.unit;
     if (!dead) return;
+    if (dead.isAltar) {
+      destroyAltar(tile);
+      return;
+    }
     tile.unit = null;
+    if (dead.isHero) {
+      spawnBurst(tile.x, tile.y - 6, '#93c5fd', 18, 80, true);
+      SFX.hit();
+      state.playerDeaths++;
+      onHeroDeath(tile, dead);
+      return;
+    }
+    // Hero XP from enemy deaths
+    if (dead.team === 'enemy') {
+      const heroTile = findHeroTile();
+      if (heroTile) {
+        const killer = dead.lastHitBy;
+        if (killer && killer.isHero) {
+          grantHeroXp(dead.isBoss ? 100 : ((dead.kind === 'tower' || dead.kind === 'siege' || dead.isCitadel) ? 45 : 20));
+        } else if (hexDist(heroTile, tile) <= 3.5) {
+          grantHeroXp(8);
+        }
+      }
+    }
 
     spawnBurst(tile.x, tile.y - 6, dead.team === 'enemy' ? '#ff9f43' : '#ef4444', 14, 72, true);
     SFX.hit();
@@ -2665,7 +2726,7 @@
     if (state.autoTimer > 0) return;
 
     const baseCost = state.getBlindBoxCost();
-    const emptyBlue = state.tiles.filter((t) => t.owner === 'player' && !t.unit);
+    const emptyBlue = state.tiles.filter((t) => t.owner === 'player' && !t.unit && !t.isAltarSite);
     const eCit = tileAtColRow(E_CIT[0], E_CIT[1]);
     const pCit = tileAtColRow(P_CIT[0], P_CIT[1]);
 
@@ -2682,7 +2743,7 @@
         return;
       }
       const upgrades = state.tiles
-        .filter((t) => t.unit && t.unit.team === 'player' && t.unit.star < 3 && state.gold >= state.getUnitUpgradeCost(t.unit))
+        .filter((t) => t.unit && t.unit.team === 'player' && !t.unit.isAltar && !t.unit.isHero && t.unit.star < 3 && state.gold >= state.getUnitUpgradeCost(t.unit))
         .sort((a, b) => a.unit.star - b.unit.star || hexDist(a, eCit) - hexDist(b, eCit));
       const combatUpgrade = upgrades.find((t) => t.unit.kind !== 'mine') || upgrades[0];
       if (combatUpgrade) tryUpgradeTile(combatUpgrade);
@@ -2693,7 +2754,7 @@
     // Mix in affordable unit / citadel star-ups once base summon cost climbs
     if (baseCost >= 105) {
       const upgradable = state.tiles.filter(
-        (t) => t.unit && t.unit.team === 'player' && t.unit.star < 3 && state.gold >= state.getUnitUpgradeCost(t.unit)
+        (t) => t.unit && t.unit.team === 'player' && !t.unit.isAltar && !t.unit.isHero && t.unit.star < 3 && state.gold >= state.getUnitUpgradeCost(t.unit)
       );
       if (upgradable.length > 0 && (emptyBlue.length === 0 || Math.random() < 0.42)) {
         upgradable.sort((a, b) => a.unit.star - b.unit.star || state.getUnitUpgradeCost(a.unit) - state.getUnitUpgradeCost(b.unit));
@@ -2738,7 +2799,7 @@
 
     if (emptyBlue.length === 0) {
       const upgradable = state.tiles.filter(
-        (t) => t.unit && t.unit.team === 'player' && t.unit.star < 3 && state.gold >= state.getUnitUpgradeCost(t.unit)
+        (t) => t.unit && t.unit.team === 'player' && !t.unit.isAltar && !t.unit.isHero && t.unit.star < 3 && state.gold >= state.getUnitUpgradeCost(t.unit)
       );
       if (upgradable.length > 0) {
         upgradable.sort((a, b) => a.unit.star - b.unit.star || hexDist(a, eCit) - hexDist(b, eCit));
@@ -3079,6 +3140,7 @@
     }
 
     if (state.phase !== 'playing') return;
+    if (slot.open) return;
 
     // Player base passive income (10/s + Citadel tier income: +6 / +14 / +24)
     const pCitTileNow = tileAtColRow(P_CIT[0], P_CIT[1]);
@@ -3114,7 +3176,8 @@
         }
       }
     }
-    addUltEnergy(3.0 * dt);
+    if (state.heroAlive) addUltEnergy(3.0 * dt);
+    updateHeroAuras(dt);
 
     if (state.bloodlustTimer > 0) {
       state.bloodlustTimer = Math.max(0, state.bloodlustTimer - dt);
@@ -3124,7 +3187,7 @@
     }
 
     // Auto-cast Ultimate in Auto mode after holding 100% for >1.8s
-    if (state.autoBuy && state.ultEnergy >= 100) {
+    if (state.autoBuy && state.heroAlive && state.ultEnergy >= 100) {
       state.ultReadyHold += dt;
       if (state.ultReadyHold >= 1.85) {
         castPlayerUltimate();
@@ -3214,7 +3277,8 @@
         u.rootTickTimer = (u.rootTickTimer || 0.5) - dt;
         if (u.rootTickTimer <= 0 && u.hp > 0) {
           u.rootTickTimer = 0.5;
-          applyDamage(tile, 12, 'enemy', 'nightelf', null);
+          if (u.heroRootTimer > 0) applyDamage(tile, u.heroRootDmg || 14, 'player', 'nightelf', { vsBuilding: 1, isSkill: true });
+          else applyDamage(tile, 12, 'enemy', 'nightelf', null);
           if (tile.unit !== u || u.hp <= 0) continue;
         }
       }
@@ -3299,6 +3363,11 @@
         effRange += syn.tier.rangeBonus;
       }
 
+      if (u.isAltar) continue;
+      if (u.isHero) {
+        updateHero(tile, u, dt);
+        if (tile.unit !== u || u.hp <= 0) continue;
+      }
       if (u.isBoss) {
         if (u.bossBloodlustTimer > 0) spdMult *= 1.80;
         updateBossSkills(tile, u, dt);
@@ -3316,11 +3385,27 @@
           u.facingAngle = Math.atan2(targetInRange.y - tile.y, targetInRange.x - tile.x);
 
           let effDmg = u.dmg;
+          if (u.isHero && u.heroId === 'ne_potm' && u.trueshotTimer > 0) effDmg *= 1.2;
           if (syn.race.id === 'human' && syn.tier && (u.kind === 'ranged' || u.kind === 'tower' || u.kind === 'siege')) {
             effDmg *= syn.tier.rangedDmg;
           }
 
           performUnitAttack(tile, targetInRange, u, effDmg);
+          if (u.isHero && u.avatarTimer > 0) {
+            spawnVfx({ kind: 'shockwave', x: targetInRange.x, y: targetInRange.y, color: '#fde047', fill: 'rgba(250,204,21,0.22)', maxRadius: state.hexR * 1.8, life: 0.32, maxLife: 0.32 });
+            for (const nb of getNeighbors(targetInRange)) {
+              if (nb.unit && nb.unit.team !== u.team) {
+                stunTile(nb, 0.6);
+                heroDamage(nb, effDmg * 0.45, u, { isSkill: false });
+              }
+            }
+          }
+          if (u.isHero && u.metamorphTimer > 0) {
+            spawnVfx({ kind: 'shockwave', x: targetInRange.x, y: targetInRange.y, color: '#c084fc', fill: 'rgba(168,85,247,0.22)', maxRadius: state.hexR * 1.6, life: 0.3, maxLife: 0.3 });
+            for (const nb of getNeighbors(targetInRange)) {
+              if (nb.unit && nb.unit.team !== u.team) heroDamage(nb, effDmg * 0.5, u, { isSkill: false });
+            }
+          }
           if (u.team === 'player' && Math.random() < 0.35) SFX.shoot();
         }
       } else {
@@ -3561,7 +3646,7 @@
     dom.enemyHpBar.style.width = (eCit ? Math.max(0, (eCit.hp / eCit.maxHp) * 100) : 0) + '%';
 
     dom.goldValue.textContent = Math.floor(state.gold).toLocaleString();
-    dom.goldRate.textContent = '+' + Math.round(income) + '/s';
+    dom.goldRate.textContent = '+' + Math.round(income) + '/秒';
 
     for (const team of ['player', 'enemy']) {
       const el = document.getElementById(team + '-pop-count');
@@ -3577,7 +3662,9 @@
       if (el.title !== title) el.title = title;
     }
 
-    if (dom.btnUltimate && pRace.ultimate) {
+    if (dom.btnUltimate) {
+      updateHeroButton();
+    } else if (dom.btnUltimate && pRace.ultimate) {
       const pct = Math.min(100, Math.floor(state.ultEnergy));
       const ready = pct >= 100 && state.phase === 'playing';
       dom.ultIcon.textContent = pRace.ultimate.icon;
@@ -3592,17 +3679,14 @@
     }
 
     const syn = getSynergyState('player');
-    if (syn.lv > 0) {
-      dom.synergyText.textContent = pRace.name + '·' + pRace.synergyName + ' Lv.' + syn.lv + ' · ' + syn.tier.label;
-    } else {
-      dom.synergyText.textContent = pRace.name + '·' + pRace.synergyName + ' (' + syn.combatCount + '/2 激活)';
-    }
+    const nextTier = pRace.tiers[Math.min(syn.lv, pRace.tiers.length - 1)];
+    dom.synergyText.textContent = pRace.name + ' · ' + pRace.synergyName + ' ' + syn.combatCount + '/' + nextTier.count;
 
     const eSyn = getSynergyState('enemy');
     if (dom.enemySynergyPill && dom.enemySynergyText) {
       if (eSyn.lv > 0) {
         dom.enemySynergyPill.classList.remove('hidden');
-        dom.enemySynergyText.textContent = '敌' + eRace.synergyName + ' Lv.' + eSyn.lv;
+        dom.enemySynergyText.textContent = '敌方 · ' + eRace.synergyName + ' ' + eSyn.lv + '阶';
       } else {
         dom.enemySynergyPill.classList.add('hidden');
       }
@@ -3738,6 +3822,12 @@
     state.stageModalReturnPhase = null;
   }
 
+  function heroNamesOf(raceId) {
+    const pool = (global.HEX_RACES.HERO_POOLS || {})[raceId] || [];
+    const heroes = global.HEX_RACES.HEROES || {};
+    return pool.map((id) => (heroes[id] ? heroes[id].name : id)).join(' · ');
+  }
+
   function renderRaceModal() {
     dom.raceGrid.innerHTML = '';
     for (const id of RACE_ORDER) {
@@ -3751,7 +3841,7 @@
           '<span class="race-opt-name">' + r.name + '</span>' +
         '</div>' +
         '<div class="race-opt-tag">' + r.faction + ' · ' + (r.priceTag || '') + '</div>' +
-        '<div class="race-opt-desc">' + r.synergyShort + ' · 大招：' + r.ultimate.icon + r.ultimate.name + '</div>';
+        '<div class="race-opt-desc">可唤英雄：' + heroNamesOf(r.id) + '</div>';
       btn.addEventListener('click', () => {
         SFX.unlock();
         state.playerRaceId = id;
@@ -3771,14 +3861,14 @@
       '<br><span style="color:#93c5fd">需上阵 2 / 5 / 9 个战斗单位逐级强化</span>' +
       '<div class="info-trait-box">' +
         '<div><strong style="color:#fde047">★ 种族特性 · ' + r.traitName + '：</strong>' + r.traitDesc + '</div>' +
-        '<div style="margin-top:4px"><strong style="color:' + r.ultimate.color + '">' + r.ultimate.icon + ' 种族大招 · ' + r.ultimate.name + '：</strong>' + r.ultimate.desc + '</div>' +
+        '<div style="margin-top:4px"><strong style="color:#93c5fd">✦ 可唤英雄：</strong>' + heroNamesOf(r.id) + '</div>' +
       '</div>';
     const citNames = (r.citadel.tierNames || [r.citadel.name]).join(' → ');
     const citUp = r.citadel.upgradeCost || [160, 320];
     const citRow =
       '<div class="info-unit-item" style="border-color:rgba(250,204,21,0.45)">' +
         '<strong>🏰 ' + citNames + '</strong>' +
-        '<span class="u-role">可升星 ★2:' + citUp[0] + '金 / ★3:' + citUp[1] + '金 · 收入+6/+14/+24/s</span>' +
+        '<span class="u-role">可升星 ★2:' + citUp[0] + '金 / ★3:' + citUp[1] + '金 · 收入+6/+14/+24/秒</span>' +
       '</div>';
     dom.infoUnitList.innerHTML = citRow + r.units.map((u) => {
       const uc = u.upgradeCost || [110, 235];
@@ -3821,11 +3911,1165 @@
     return best;
   }
 
+  // =====================================================================
+  // v14 · 唯一英雄祭坛 + 777 拉霸抽英雄 + 12 位经典英雄（自动小技能 + 手动大招）
+  // =====================================================================
+  const HEROES = global.HEX_RACES.HEROES || {};
+  const HERO_POOLS = global.HEX_RACES.HERO_POOLS || {};
+  const ALTARS = global.HEX_RACES.ALTARS || {};
+  const ALTAR_POS = [2, 19]; // 我方主城 (1,19) 右侧相邻的基地格
+  const ALTAR_COST = 100;
+  const HERO_SPIN_COST = 80;
+  const ALTAR_SKIP_COST = 30;
+  const ALTAR_HP = 950;
+  const ALTAR_DEATH_CD = 10;
+  const HERO_XP_NEXT = { 1: 60, 2: 130, 3: 220, 4: 340, 5: Infinity };
+  const SLOT_SYMBOL_777 = '777';
+
+  function altarTile() {
+    return tileAtColRow(ALTAR_POS[0], ALTAR_POS[1]);
+  }
+
+  function altarName() {
+    const a = ALTARS[state.playerRaceId];
+    return a ? a.name : '英雄祭坛';
+  }
+
+  function findHeroTile() {
+    for (const t of state.tiles) {
+      if (t.unit && t.unit.isHero && t.unit.team === 'player' && t.unit.hp > 0) return t;
+    }
+    return null;
+  }
+
+  function currentHeroDef() {
+    const ht = findHeroTile();
+    return ht ? HEROES[ht.unit.heroId] : null;
+  }
+
+  function isReservedAltarTile(tile) {
+    return !!tile && !!tile.isAltarSite;
+  }
+
+  function makeAltarUnit(altarState) {
+    const u = createUnitFromDef({
+      id: 'hero_altar',
+      name: altarName(),
+      kind: 'altar',
+      hp: ALTAR_HP,
+      dmg: 0,
+      range: 0,
+      cd: 99,
+      canMove: false,
+      sprite: 'hero_altar'
+    }, 'player', state.playerRaceId, false);
+    u.kind = 'altar';
+    u.isAltar = true;
+    u.altarState = altarState;
+    u.canMove = false;
+    u.star = 1;
+    if (altarState !== 'active') {
+      u.hp = ALTAR_HP;
+      u.maxHp = ALTAR_HP;
+    }
+    return u;
+  }
+
+  function setupAltarSite() {
+    const t = altarTile();
+    state.altarCooldown = 0;
+    state.altarState = 'foundation';
+    state.heroAlive = false;
+    state.heroLevelRecord = 1;
+    state.heroSummons = 0;
+    state.heroDeaths = 0;
+    state.ultEnergy = 0;
+    if (!t || t.obstacle) return;
+    t.isAltarSite = true;
+    t.owner = 'player';
+    t.unit = makeAltarUnit('foundation');
+  }
+
+  function syncAltarFlags() {
+    const t = altarTile();
+    state.altarState = t && t.unit && t.unit.isAltar ? t.unit.altarState : 'none';
+    state.heroAlive = !!findHeroTile();
+    state.altarName = altarName();
+  }
+
+  function buildAltar() {
+    if (state.phase !== 'playing') return false;
+    const t = altarTile();
+    if (!t || !t.unit || !t.unit.isAltar) return false;
+    const st = t.unit.altarState;
+    if (st === 'active') {
+      showToast('场上已有英雄祭坛', true);
+      return false;
+    }
+    if (state.gold < ALTAR_COST) {
+      showToast('金币不足，需' + ALTAR_COST + '金', true);
+      return false;
+    }
+    state.gold -= ALTAR_COST;
+    const u = makeAltarUnit('active');
+    u.spawnAnim = 1;
+    t.unit = u;
+    t.owner = 'player';
+    SFX.upgrade();
+    spawnBurst(t.x, t.y - 8, '#fde047', 22, 80, true);
+    spawnVfx({ kind: 'hero_ring', x: t.x, y: t.y + 4, radius: state.hexR * 1.6, color: 'rgba(147, 197, 253, 0.95)', life: 0.6, maxLife: 0.6 });
+    addFloatingText(t.x, t.y - 34, (st === 'ruin' ? '重建 ' : '') + altarName() + '!', '#fde047', 14);
+    showToast(st === 'ruin' ? '祭坛重建！点祭坛80金唤英' : '祭坛落成！点祭坛80金唤英');
+    syncAltarFlags();
+    updateHud();
+    return true;
+  }
+
+  function panToAltar() {
+    const t = altarTile();
+    if (!t) return;
+    panToWorld(t.x + state.hexR * 1.2, t.y - state.hexR * 2.2, Math.max(1.0, state.cam.zoom || 1));
+  }
+
+  // ----- Altar tap / bottom button routing -----
+  function handleAltarTap() {
+    const t = altarTile();
+    if (!t || !t.unit || !t.unit.isAltar || state.phase !== 'playing') return false;
+    const st = t.unit.altarState;
+    if (st === 'foundation' || st === 'ruin') return buildAltar();
+    // active
+    if (findHeroTile()) {
+      const h = findHeroTile().unit;
+      showToast(h.name + ' ' + h.heroLevel + '级正在作战');
+      return false;
+    }
+    if (state.altarCooldown > 0) {
+      if (state.gold < ALTAR_SKIP_COST) {
+        showToast('金币不足，需' + ALTAR_SKIP_COST + '金', true);
+        return false;
+      }
+      state.gold -= ALTAR_SKIP_COST;
+      state.altarCooldown = 0;
+      SFX.upgrade();
+      addFloatingText(t.x, t.y - 30, '冷却完成!', '#fde047', 13);
+      updateHud();
+      return true;
+    }
+    return openHeroSlot();
+  }
+
+  function handleHeroButton() {
+    if (state.phase !== 'playing') return;
+    const t = altarTile();
+    const st = t && t.unit && t.unit.isAltar ? t.unit.altarState : 'none';
+    const heroTile = findHeroTile();
+    if (heroTile) {
+      if (state.ultEnergy >= 100) castHeroUltimate();
+      else showToast(heroTile.unit.name + ' 怒气 ' + Math.floor(state.ultEnergy) + '%');
+      return;
+    }
+    if (st === 'foundation' || st === 'ruin') {
+      panToAltar();
+      buildAltar();
+      return;
+    }
+    if (st === 'active') {
+      if (state.altarCooldown > 0) {
+        handleAltarTap();
+        return;
+      }
+      openHeroSlot();
+    }
+  }
+
+  // ----- 777 slot machine -----
+  const slot = {
+    open: false,
+    phase: 'idle', // spinning | result
+    t: 0,
+    result: null,
+    reels: [],
+    tickAcc: 0,
+    stopAt: [0.62, 0.86, 1.1],
+    stopped: [false, false, false],
+    resultTimer: 0,
+    raf: 0,
+    lastTs: 0,
+    portraitCache: new Map()
+  };
+
+  function rollSlotOutcome(forced) {
+    const pool = HERO_POOLS[state.playerRaceId] || HERO_POOLS.human;
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    let tier = forced;
+    if (!tier) {
+      const r = Math.random();
+      tier = r < 0.08 ? 'jackpot' : (r < 0.35 ? 'pair' : 'single');
+    }
+    let reels;
+    let heroId;
+    if (tier === 'jackpot') {
+      if (Math.random() < 0.4) {
+        reels = [SLOT_SYMBOL_777, SLOT_SYMBOL_777, SLOT_SYMBOL_777];
+        heroId = pick(pool);
+      } else {
+        heroId = pick(pool);
+        reels = [heroId, heroId, heroId];
+      }
+    } else if (tier === 'pair') {
+      heroId = pick(pool);
+      const others = pool.filter((h) => h !== heroId).concat([SLOT_SYMBOL_777]);
+      const odd = pick(others);
+      const oddPos = Math.floor(Math.random() * 3);
+      reels = [heroId, heroId, heroId];
+      reels[oddPos] = odd;
+    } else {
+      // 3 different symbols; center reel decides the hero
+      const a = pick(pool);
+      heroId = a;
+      const rest = pool.filter((h) => h !== a).concat([SLOT_SYMBOL_777]);
+      const b = pick(rest);
+      const rest2 = rest.filter((x) => x !== b);
+      const c = pick(rest2);
+      if (Math.random() < 0.5) reels = [b, a, c];
+      else reels = [c, a, b];
+    }
+    const level = tier === 'jackpot' ? 3 : (tier === 'pair' ? 2 : 1);
+    const energy = tier === 'jackpot' ? 100 : (tier === 'pair' ? 50 : 0);
+    return { tier, reels, heroId, level, energy };
+  }
+
+  function slotSymbols() {
+    return (HERO_POOLS[state.playerRaceId] || HERO_POOLS.human).concat([SLOT_SYMBOL_777]);
+  }
+
+  function drawSlotSymbol(c, sym, cx, cy, size) {
+    c.save();
+    c.translate(cx - size / 2, cy - size / 2);
+    if (sym === SLOT_SYMBOL_777) {
+      const g = c.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+      g.addColorStop(0, '#fef9c3');
+      g.addColorStop(1, '#f59e0b');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(size / 2, size / 2, size * 0.46, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#92400e';
+      c.lineWidth = 2;
+      c.stroke();
+      c.fillStyle = '#b91c1c';
+      c.font = '900 ' + Math.round(size * 0.34) + 'px sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('圣徽', size / 2, size * 0.56);
+      c.font = Math.round(size * 0.26) + 'px sans-serif';
+      c.fillText('👑', size / 2, size * 0.22);
+    } else {
+      const cacheKey = sym + ':' + size;
+      let img = slot.portraitCache.get(cacheKey);
+      if (!img) {
+        img = document.createElement('canvas');
+        img.width = size;
+        img.height = size;
+        const ic = img.getContext('2d');
+        if (global.HEX_RENDERER && global.HEX_RENDERER.drawHeroPortrait) {
+          global.HEX_RENDERER.drawHeroPortrait(ic, sym, size);
+        }
+        slot.portraitCache.set(cacheKey, img);
+      }
+      c.drawImage(img, 0, 0, size, size);
+      const def = HEROES[sym];
+      c.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      c.fillRect(0, size - size * 0.24, size, size * 0.24);
+      c.fillStyle = '#fef3c7';
+      c.font = '900 ' + Math.round(size * 0.17) + 'px sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(def ? def.name : sym, size / 2, size - size * 0.12, size - 4);
+    }
+    c.restore();
+  }
+
+  function renderSlotReels() {
+    const reelEls = dom.slotReels ? dom.slotReels.querySelectorAll('.slot-reel') : [];
+    const syms = slotSymbols();
+    reelEls.forEach((el, i) => {
+      const cv = el.querySelector('canvas');
+      const w = el.clientWidth || 92;
+      const h = el.clientHeight || 92;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (cv.width !== Math.round(w * dpr)) {
+        cv.width = Math.round(w * dpr);
+        cv.height = Math.round(h * dpr);
+      }
+      const c = cv.getContext('2d');
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, w, h);
+      const rl = slot.reels[i];
+      if (!rl) return;
+      const cell = h;
+      const size = Math.min(w, h) * 0.86;
+      const pos = rl.pos;
+      const base = Math.floor(pos);
+      const frac = pos - base;
+      for (let k = -1; k <= 1; k++) {
+        const idx = ((base + k) % rl.strip.length + rl.strip.length) % rl.strip.length;
+        const cy = h / 2 + (k - frac) * cell;
+        drawSlotSymbol(c, rl.strip[idx], w / 2, cy, size);
+      }
+      el.classList.toggle('spinning', !rl.stopped && slot.phase === 'spinning');
+      void syms;
+    });
+  }
+
+  function openHeroSlot(forcedTier) {
+    if (state.phase !== 'playing' || slot.open) return false;
+    const t = altarTile();
+    if (!t || !t.unit || !t.unit.isAltar || t.unit.altarState !== 'active') return false;
+    if (findHeroTile()) return false;
+    if (state.altarCooldown > 0) return false;
+    if (state.gold < HERO_SPIN_COST) {
+      showToast('金币不足，需' + HERO_SPIN_COST + '金', true);
+      return false;
+    }
+    state.gold -= HERO_SPIN_COST;
+    slot.open = true;
+    slot.phase = 'spinning';
+    slot.t = 0;
+    slot.tickAcc = 0;
+    slot.stopped = [false, false, false];
+    slot.resultTimer = 0;
+    slot.result = rollSlotOutcome(forcedTier);
+    const syms = slotSymbols();
+    slot.reels = [0, 1, 2].map((i) => {
+      const strip = [];
+      for (let k = 0; k < 12; k++) strip.push(syms[Math.floor(Math.random() * syms.length)]);
+      strip[0] = slot.result.reels[i];
+      return { strip, pos: 3 + i * 2 + Math.random() * 3, speed: 16 + i * 3, stopped: false, target: 0 };
+    });
+    if (dom.slotAltarName) dom.slotAltarName.textContent = altarName();
+    if (dom.slotResult) {
+      dom.slotResult.textContent = '转动中… 点击任意处立即停止';
+      dom.slotResult.className = 'slot-result';
+    }
+    if (dom.slotMachine) dom.slotMachine.classList.remove('jackpot');
+    if (dom.slotModal) dom.slotModal.classList.remove('hidden');
+    SFX.unlock();
+    SFX.tone(660, 0.08, 'square', 0.06, 440);
+    slot.lastTs = performance.now();
+    renderSlotReels();
+    updateHud();
+    return true;
+  }
+
+  function stopSlotReel(i) {
+    const rl = slot.reels[i];
+    if (!rl || rl.stopped) return;
+    rl.stopped = true;
+    rl.pos = 0;
+    SFX.tone(180, 0.07, 'square', 0.09, 90);
+    const el = dom.slotReels && dom.slotReels.querySelector('.slot-reel[data-reel="' + i + '"]');
+    if (el) {
+      el.classList.remove('stopped');
+      void el.offsetWidth;
+      el.classList.add('stopped');
+    }
+  }
+
+  function finishSlotSpin() {
+    for (let i = 0; i < 3; i++) stopSlotReel(i);
+    slot.phase = 'result';
+    slot.resultTimer = 0;
+    const res = slot.result;
+    const def = HEROES[res.heroId];
+    const nm = def ? def.name : res.heroId;
+    if (dom.slotResult) {
+      if (res.tier === 'jackpot') {
+        dom.slotResult.textContent = '✦ 圣徽神谕！' + nm + ' 3级降临 · 满怒！';
+        dom.slotResult.className = 'slot-result jackpot';
+        if (dom.slotMachine) dom.slotMachine.classList.add('jackpot');
+      } else if (res.tier === 'pair') {
+        dom.slotResult.textContent = '✦ 双星共鸣！' + nm + ' 2级出征 · 半怒！';
+        dom.slotResult.className = 'slot-result pair';
+      } else {
+        dom.slotResult.textContent = nm + ' 1级出征';
+        dom.slotResult.className = 'slot-result';
+      }
+    }
+    if (res.tier === 'jackpot') SFX.victory();
+    else SFX.upgrade();
+    renderSlotReels();
+  }
+
+  function closeSlotAndSummon() {
+    if (!slot.open) return;
+    const res = slot.result;
+    slot.open = false;
+    slot.phase = 'idle';
+    if (dom.slotModal) dom.slotModal.classList.add('hidden');
+    if (res && state.phase === 'playing') summonHero(res.heroId, res.level, res.energy, res.tier);
+    updateHud();
+  }
+
+  function instantStopSlot() {
+    if (!slot.open) return;
+    if (slot.phase === 'spinning') {
+      finishSlotSpin();
+    } else if (slot.phase === 'result' && slot.resultTimer > 0.25) {
+      closeSlotAndSummon();
+    }
+  }
+
+  function updateSlot(now) {
+    if (!slot.open) return;
+    const dt = Math.min(0.05, Math.max(0.001, (now - slot.lastTs) / 1000));
+    slot.lastTs = now;
+    if (slot.phase === 'spinning') {
+      slot.t += dt;
+      slot.tickAcc += dt;
+      if (slot.tickAcc >= 0.075) {
+        slot.tickAcc = 0;
+        SFX.tone(900 + Math.random() * 300, 0.025, 'square', 0.035, 500);
+      }
+      slot.reels.forEach((rl, i) => {
+        if (rl.stopped) return;
+        rl.pos -= rl.speed * dt;
+        while (rl.pos < 0) rl.pos += rl.strip.length;
+        if (slot.t >= slot.stopAt[i]) stopSlotReel(i);
+      });
+      renderSlotReels();
+      if (slot.reels.every((rl) => rl.stopped)) finishSlotSpin();
+    } else if (slot.phase === 'result') {
+      slot.resultTimer += dt;
+      if (slot.resultTimer >= 1.5) closeSlotAndSummon();
+    }
+  }
+
+  // ----- Hero creation / summoning -----
+  function heroLevelMult(level, per) {
+    return 1 + per * (Math.max(1, level) - 1);
+  }
+
+  function createHeroUnit(heroId, level) {
+    const def = HEROES[heroId];
+    const ranged = def.attack === 'ranged';
+    const u = createUnitFromDef({
+      id: heroId,
+      name: def.name,
+      kind: ranged ? 'ranged' : 'melee',
+      hp: def.hp,
+      dmg: def.dmg,
+      range: def.range,
+      cd: def.cd,
+      canMove: true,
+      moveCd: def.moveCd,
+      proj: def.proj,
+      sprite: heroId
+    }, 'player', def.raceId, false);
+    u.isHero = true;
+    u.heroId = heroId;
+    u.heroLevel = Math.max(1, Math.min(5, level || 1));
+    u.heroXp = 0;
+    u.heroXpNext = HERO_XP_NEXT[u.heroLevel];
+    u.baseHeroHp = def.hp;
+    u.baseHeroDmg = def.dmg;
+    u.baseRange = def.range;
+    u.autoCd = def.auto.id === 'immolation' ? 1.0 : 2.6;
+    u.castAnim = 0;
+    u.avatarTimer = 0;
+    u.bladestormTimer = 0;
+    u.bladestormTick = 0;
+    u.metamorphTimer = 0;
+    u.immolationTick = 0;
+    u.trueshotTimer = 0;
+    u.star = 1;
+    applyHeroLevelStats(u, false);
+    return u;
+  }
+
+  function applyHeroLevelStats(u, keepRatio) {
+    const ratio = keepRatio && u.maxHp > 0 ? u.hp / u.maxHp : 1;
+    const bonus = u.metamorphBonus || 0;
+    u.maxHp = Math.round(u.baseHeroHp * heroLevelMult(u.heroLevel, 0.18)) + bonus;
+    u.hp = keepRatio ? Math.max(1, Math.round(u.maxHp * ratio)) : u.maxHp;
+    u.dmg = Math.round(u.baseHeroDmg * heroLevelMult(u.heroLevel, 0.16));
+    u.heroXpNext = HERO_XP_NEXT[u.heroLevel];
+  }
+
+  function heroSkillPower(u) {
+    return heroLevelMult(u ? u.heroLevel : 1, 0.15);
+  }
+
+  function findHeroSpawnTile() {
+    const at = altarTile();
+    const pCit = tileAtColRow(P_CIT[0], P_CIT[1]);
+    const ok = (t) => t && !t.obstacle && !t.unit && !t.isAltarSite;
+    const near = getNeighbors(at).filter((t) => ok(t) && t.owner === 'player');
+    if (near.length) return near.sort((a, b) => hexDist(a, pCit) - hexDist(b, pCit))[0];
+    const near2 = getNeighbors(at).filter(ok);
+    if (near2.length) return near2[0];
+    const any = state.tiles.filter((t) => ok(t) && t.owner === 'player').sort((a, b) => hexDist(a, at) - hexDist(b, at));
+    if (any.length) return any[0];
+    return state.tiles.filter(ok).sort((a, b) => hexDist(a, at) - hexDist(b, at))[0] || null;
+  }
+
+  function summonHero(heroId, level, energy, tier) {
+    if (findHeroTile()) return null;
+    const def = HEROES[heroId];
+    if (!def) return null;
+    const spot = findHeroSpawnTile();
+    if (!spot) {
+      state.gold += HERO_SPIN_COST;
+      showToast('没有空地，已退还80金', true);
+      return null;
+    }
+    if (spot.owner !== 'player') flipTileTo(spot, 'player');
+    const hero = createHeroUnit(heroId, level);
+    spot.unit = hero;
+    assignUnitLane(hero, spot);
+    state.ultEnergy = Math.max(0, Math.min(100, energy || 0));
+    state.heroSummons++;
+    state.heroLevelRecord = hero.heroLevel;
+    hero.spawnAnim = 1;
+    spawnBurst(spot.x, spot.y - 8, tier === 'jackpot' ? '#fde047' : '#93c5fd', tier === 'jackpot' ? 30 : 18, 85, true);
+    spawnVfx({ kind: 'hero_levelup', x: spot.x, y: spot.y, life: tier === 'jackpot' ? 1.3 : 0.8, maxLife: tier === 'jackpot' ? 1.3 : 0.8 });
+    addFloatingText(spot.x, spot.y - 40, def.icon + ' ' + def.name + ' ' + hero.heroLevel + '级', tier === 'jackpot' ? '#fde047' : '#bfdbfe', 15);
+    if (tier === 'jackpot') {
+      state.shake = Math.max(state.shake, 0.6);
+      showToast('✦ 圣徽神谕！' + def.name + ' 3级降临');
+    } else {
+      showToast(def.icon + ' ' + def.name + ' ' + hero.heroLevel + '级出征');
+    }
+    syncAltarFlags();
+    updateHud();
+    return hero;
+  }
+
+  function grantHeroXp(amount) {
+    const ht = findHeroTile();
+    if (!ht || amount <= 0) return;
+    const h = ht.unit;
+    if (h.heroLevel >= 5) return;
+    h.heroXp += amount;
+    let leveled = false;
+    while (h.heroLevel < 5 && h.heroXp >= HERO_XP_NEXT[h.heroLevel]) {
+      h.heroXp -= HERO_XP_NEXT[h.heroLevel];
+      h.heroLevel++;
+      leveled = true;
+      const before = h.maxHp;
+      const metaBonus = h.metamorphBonus || 0;
+      h.metamorphBonus = 0;
+      applyHeroLevelStats(h, true);
+      h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.25));
+      if (metaBonus) {
+        h.metamorphBonus = Math.round(h.baseHeroHp * 0.6 * heroLevelMult(h.heroLevel, 0.18));
+        h.maxHp += h.metamorphBonus;
+        h.hp += h.metamorphBonus;
+      }
+      void before;
+      spawnVfx({ kind: 'hero_levelup', x: ht.x, y: ht.y, life: 1.1, maxLife: 1.1 });
+      spawnBurst(ht.x, ht.y - 10, '#fde047', 20, 80, true);
+      addFloatingText(ht.x, ht.y - 46, '升级! ' + h.heroLevel + '级', '#fde047', 16);
+    }
+    if (h.heroLevel >= 5) h.heroXp = 0;
+    if (leveled) {
+      SFX.upgrade();
+      setTimeout(() => SFX.tone(1046, 0.25, 'sine', 0.1, 1568), 120);
+      state.heroLevelRecord = h.heroLevel;
+    }
+  }
+
+  function onHeroDeath(tile, hero) {
+    state.heroDeaths++;
+    state.ultEnergy = 0;
+    state.ultReadyHold = 0;
+    state.heroLevelRecord = 1;
+    state.altarCooldown = ALTAR_DEATH_CD;
+    // remove hero summons belonging to the fallen hero
+    for (const t of state.tiles) {
+      if (t.unit && t.unit.heroSummon && t.unit.team === 'player') {
+        spawnBurst(t.x, t.y - 6, '#93c5fd', 6, 40, false);
+        t.unit = null;
+      }
+    }
+    addFloatingText(tile.x, tile.y - 36, '英雄阵亡 · 等级重置', '#fca5a5', 13);
+    const at = altarTile();
+    if (at && at.unit && at.unit.isAltar && at.unit.altarState === 'active') {
+      showToast('💀 ' + hero.name + '阵亡，10秒后可重唤', true);
+    } else {
+      showToast('💀 ' + hero.name + '阵亡，重建祭坛可重唤', true);
+    }
+    syncAltarFlags();
+    updateHud();
+  }
+
+  function destroyAltar(tile) {
+    const u = makeAltarUnit('ruin');
+    tile.unit = u;
+    tile.owner = 'player';
+    state.shake = Math.max(state.shake, 0.9);
+    spawnBurst(tile.x, tile.y - 6, '#a8a29e', 26, 90, true);
+    SFX.hit();
+    const heroAlive = !!findHeroTile();
+    showToast('💥 祭坛被毁，需100金重建', true);
+    addFloatingText(tile.x, tile.y - 30, '祭坛被毁!', '#fca5a5', 14);
+    syncAltarFlags();
+    updateHud();
+  }
+
+  // ----- helpers for hero skills -----
+  function enemiesOf(team) {
+    return state.tiles.filter((t) => t.unit && t.unit.team !== team && t.unit.hp > 0 && !(t.unit.isAltar && t.unit.altarState !== 'active'));
+  }
+
+  function alliesOf(team) {
+    return state.tiles.filter((t) => t.unit && t.unit.team === team && t.unit.hp > 0 && !t.unit.isAltar);
+  }
+
+  function densestEnemyTile(team, radius) {
+    const enemies = enemiesOf(team);
+    if (!enemies.length) return null;
+    let best = enemies[0];
+    let bestScore = -1;
+    for (const et of enemies) {
+      let sc = 0;
+      for (const o of enemies) if (hexDist(et, o) <= radius) sc += o.unit.isCitadel ? 0.5 : 1;
+      if (sc > bestScore) { bestScore = sc; best = et; }
+    }
+    return best;
+  }
+
+  function healUnit(tile, amount, color) {
+    const u = tile.unit;
+    if (!u || u.hp <= 0 || amount <= 0) return 0;
+    const real = Math.min(amount, u.maxHp - u.hp);
+    u.hp = Math.min(u.maxHp, u.hp + amount);
+    if (real > 0.5) addFloatingText(tile.x, tile.y - 22, '+' + Math.round(real), color || '#86efac', 12);
+    spawnBurst(tile.x, tile.y - 6, color || '#4ade80', 6, 40, false);
+    return real;
+  }
+
+  function stunTile(tile, dur) {
+    const u = tile.unit;
+    if (!u || u.isCitadel || u.kind === 'tower' || u.kind === 'mine' || u.isAltar) return;
+    if (u.avatarTimer > 0) return;
+    u.stunTimer = Math.max(u.stunTimer || 0, dur);
+  }
+
+  function heroDamage(tile, dmg, hero, extra) {
+    if (!tile || !tile.unit) return;
+    applyDamage(tile, dmg, 'player', hero ? hero.raceId : state.playerRaceId, Object.assign({ vsBuilding: 1, attackerUnit: hero || null, isSkill: true }, extra || {}));
+  }
+
+  function makeHeroSummon(kind, tile) {
+    let def;
+    if (kind === 'water') {
+      def = { id: 'hero_water_elemental', name: '水元素', kind: 'ranged', hp: 420, dmg: 40, range: 3.8, cd: 1.0, canMove: true, moveCd: 1.3, proj: 'frostbolt', sprite: 'ud_fiend' };
+    } else if (kind === 'wolf') {
+      def = { id: 'hero_spirit_wolf', name: '幽灵狼', kind: 'melee', hp: 380, dmg: 46, range: 1.25, cd: 0.8, canMove: true, moveCd: 0.85, proj: 'slash', sprite: 'orc_raider' };
+    } else if (kind === 'infernal') {
+      def = { id: 'hero_infernal', name: '地狱火', kind: 'melee', hp: 1250, dmg: 70, range: 1.3, cd: 1.1, canMove: true, moveCd: 1.5, proj: 'cleaver_slam', sprite: 'ud_abom', aoe: 1 };
+    } else {
+      def = { id: 'hero_undead_warrior', name: '强化亡灵', kind: 'melee', hp: 460, dmg: 52, range: 1.25, cd: 0.85, canMove: true, moveCd: 1.1, proj: 'slash', sprite: 'ud_skeleton' };
+    }
+    const u = createUnitFromDef(def, 'player', state.playerRaceId, false);
+    u.heroSummon = true;
+    u.summonKind = kind;
+    if (kind === 'undead') {
+      u.maxHp = Math.round(u.maxHp * 1.25);
+      u.hp = u.maxHp;
+    }
+    void tile;
+    return u;
+  }
+
+  function spawnHeroSummons(kind, count, nearTile, levelScale) {
+    const eCit = tileAtColRow(E_CIT[0], E_CIT[1]);
+    let spawned = 0;
+    const spots = [];
+    const seen = new Set();
+    const queue = [nearTile];
+    seen.add(nearTile.key);
+    while (queue.length && spots.length < count + 4) {
+      const cur = queue.shift();
+      for (const nb of getNeighbors(cur)) {
+        if (seen.has(nb.key) || nb.obstacle) continue;
+        seen.add(nb.key);
+        queue.push(nb);
+        if (!nb.unit && !nb.isAltarSite) spots.push(nb);
+      }
+    }
+    spots.sort((a, b) => hexDist(a, eCit) - hexDist(b, eCit));
+    for (const spot of spots) {
+      if (spawned >= count) break;
+      if (spot.unit) continue;
+      if (spot.owner !== 'player' && spot.owner !== 'enemy') spot.owner = 'player';
+      const u = makeHeroSummon(kind, spot);
+      if (levelScale && levelScale !== 1) {
+        u.maxHp = Math.round(u.maxHp * levelScale);
+        u.hp = u.maxHp;
+        u.dmg = Math.round(u.dmg * levelScale);
+      }
+      spot.unit = u;
+      assignUnitLane(u, spot);
+      spawnBurst(spot.x, spot.y - 6, kind === 'water' ? '#7dd3fc' : (kind === 'wolf' ? '#c7d2fe' : (kind === 'infernal' ? '#fb923c' : '#c084fc')), 10, 56, true);
+      spawned++;
+    }
+    return spawned;
+  }
+
+  function countHeroSummons(kind) {
+    let c = 0;
+    for (const t of state.tiles) if (t.unit && t.unit.heroSummon && t.unit.summonKind === kind && t.unit.team === 'player') c++;
+    return c;
+  }
+
+  // ----- Auto skills -----
+  function castHeroAutoSkill(tile, h) {
+    const def = HEROES[h.heroId];
+    if (!def) return false;
+    const sp = heroSkillPower(h);
+    const id = def.auto.id;
+    const enemies = enemiesOf('player');
+    const nearEnemies = enemies.filter((t) => hexDist(tile, t) <= 4.5).sort((a, b) => hexDist(tile, a) - hexDist(tile, b));
+    h.castAnim = 1;
+
+    if (id === 'immolation') {
+      const victims = enemies.filter((t) => hexDist(tile, t) <= 1.6);
+      if (!victims.length) return false;
+      spawnVfx({ kind: 'hero_ring', x: tile.x, y: tile.y + 2, radius: state.hexR * 1.7, color: 'rgba(74, 222, 128, 0.9)', fill: 'rgba(168, 85, 247, 0.18)', life: 0.45, maxLife: 0.45 });
+      for (const v of victims) heroDamage(v, 16 * sp, h);
+      return true;
+    }
+
+    if (id === 'water_elemental') {
+      if (countHeroSummons('water') >= 2) return false;
+      if (!nearEnemies.length && enemies.length === 0) return false;
+      const n = spawnHeroSummons('water', 1, tile, sp);
+      if (n) addFloatingText(tile.x, tile.y - 34, '💧 召唤水元素', '#bae6fd', 12);
+      return n > 0;
+    }
+
+    if (!nearEnemies.length && !['holy_light', 'death_coil', 'frost_armor', 'trueshot_aura'].includes(id)) return false;
+    const target = nearEnemies[0] || null;
+
+    if (id === 'storm_bolt') {
+      if (!target || hexDist(tile, target) > 4.5) return false;
+      spawnVfx({ kind: 'hero_beam', sx: tile.x, sy: tile.y - 18, tx: target.x, ty: target.y - 10, color: '#93c5fd', width: 5, life: 0.25, maxLife: 0.25 });
+      spawnVfx({ kind: 'shockwave', x: target.x, y: target.y - 2, color: '#bfdbfe', fill: 'rgba(147,197,253,0.25)', maxRadius: 26, life: 0.3, maxLife: 0.3 });
+      stunTile(target, 1.8);
+      addFloatingText(target.x, target.y - 32, '风暴之锤!', '#dbeafe', 12);
+      heroDamage(target, 95 * sp, h);
+      return true;
+    }
+    if (id === 'holy_light' || id === 'death_coil') {
+      const allies = alliesOf('player').filter((t) => hexDist(tile, t) <= 4.5 && t.unit.hp < t.unit.maxHp * 0.92 && t.unit.kind !== 'mine')
+        .sort((a, b) => (a.unit.hp / a.unit.maxHp) - (b.unit.hp / b.unit.maxHp));
+      const holy = id === 'holy_light';
+      if (allies.length) {
+        const a = allies[0];
+        spawnVfx({ kind: 'hero_beam', sx: tile.x, sy: tile.y - 18, tx: a.x, ty: a.y - 12, color: holy ? '#fde047' : '#86efac', width: 5, life: 0.3, maxLife: 0.3 });
+        healUnit(a, Math.round((holy ? 150 : 140) * sp), holy ? '#fef08a' : '#86efac');
+        return true;
+      }
+      if (!target) return false;
+      spawnVfx({ kind: 'hero_beam', sx: tile.x, sy: tile.y - 18, tx: target.x, ty: target.y - 12, color: holy ? '#fef08a' : '#c084fc', width: 5, life: 0.3, maxLife: 0.3 });
+      heroDamage(target, (holy ? 80 : 100) * sp, h);
+      return true;
+    }
+    if (id === 'critical_strike') {
+      const tgt = nearEnemies.find((t) => hexDist(tile, t) <= 2.6);
+      if (!tgt) return false;
+      spawnVfx({ kind: 'slash_arc', x: tgt.x, y: tgt.y - 8, angle: Math.atan2(tgt.y - tile.y, tgt.x - tile.x), color: '#fef08a', radius: 26, wide: true, life: 0.26, maxLife: 0.26 });
+      addFloatingText(tgt.x, tgt.y - 34, '致命一击!', '#fdba74', 13);
+      heroDamage(tgt, h.dmg * 2.2 * sp, h);
+      return true;
+    }
+    if (id === 'war_stomp') {
+      const victims = enemies.filter((t) => hexDist(tile, t) <= 1.8);
+      if (!victims.length) return false;
+      spawnVfx({ kind: 'shockwave', x: tile.x, y: tile.y, color: '#fca5a5', fill: 'rgba(239,68,68,0.22)', maxRadius: state.hexR * 2.0, life: 0.4, maxLife: 0.4 });
+      for (const v of victims) {
+        stunTile(v, 1.3);
+        heroDamage(v, 45 * sp, h);
+      }
+      addFloatingText(tile.x, tile.y - 34, '战争践踏!', '#fca5a5', 12);
+      return true;
+    }
+    if (id === 'chain_lightning') {
+      if (!target) return false;
+      const hit = [target];
+      let cur = target;
+      let dmg = 80 * sp;
+      for (let j = 0; j < 3; j++) {
+        const next = enemies.filter((c) => !hit.includes(c) && hexDist(cur, c) <= 2.6).sort((a, b) => hexDist(cur, a) - hexDist(cur, b))[0];
+        if (!next) break;
+        hit.push(next);
+        cur = next;
+      }
+      let from = tile;
+      for (const hTile of hit) {
+        spawnVfx({ kind: 'chain_bolt', points: makeLightningPoints(from.x, from.y - 20, hTile.x, hTile.y - 10), color: '#7dd3fc', life: 0.3, maxLife: 0.3 });
+        heroDamage(hTile, dmg, h);
+        dmg *= 0.8;
+        from = hTile;
+      }
+      return true;
+    }
+    if (id === 'trueshot_aura') {
+      h.trueshotTimer = 6.0;
+      for (const a of alliesOf('player')) {
+        if (hexDist(tile, a) <= 3.5 && (a.unit.kind === 'ranged' || a.unit.kind === 'tower' || a.unit.kind === 'siege' || a.unit.isHero)) {
+          a.unit.trueshotTimer = 6.0;
+          spawnBurst(a.x, a.y - 8, '#f0abfc', 4, 30, false);
+        }
+      }
+      const volley = enemies.filter((t) => hexDist(tile, t) <= 5.2).slice(0, 3);
+      for (const v of volley) {
+        spawnVfx({ kind: 'hero_beam', sx: tile.x, sy: tile.y - 22, tx: v.x, ty: v.y - 10, color: '#e9d5ff', width: 2.5, life: 0.22, maxLife: 0.22 });
+        heroDamage(v, 40 * sp, h);
+      }
+      addFloatingText(tile.x, tile.y - 36, '🎯 强击光环', '#f5d0fe', 12);
+      return true;
+    }
+    if (id === 'entangle') {
+      if (!target) return false;
+      const victims = [target].concat(enemies.filter((t) => t !== target && hexDist(target, t) <= 2.2)).slice(0, 2);
+      for (const v of victims) {
+        if (!v.unit || v.unit.isCitadel) continue;
+        v.unit.heroRootTimer = 2.2;
+        v.unit.rootTimer = Math.max(v.unit.rootTimer || 0, 2.2);
+        v.unit.rootTickTimer = 0.55;
+        v.unit.heroRootDmg = Math.round(14 * sp);
+        spawnBurst(v.x, v.y, '#4ade80', 8, 40, true);
+      }
+      addFloatingText(target.x, target.y - 32, '🌿 纠缠根须', '#86efac', 12);
+      return true;
+    }
+    if (id === 'frost_armor') {
+      const allies = alliesOf('player').filter((t) => t.unit.kind !== 'mine' && !t.unit.isHero || t.unit === h)
+        .sort((a, b) => b.unit.maxHp - a.unit.maxHp);
+      const tank = allies[0];
+      if (!tank) return false;
+      tank.unit.frostArmorTimer = 12;
+      spawnBurst(tank.x, tank.y - 8, '#bae6fd', 12, 50, true);
+      addFloatingText(tank.x, tank.y - 30, '🧊 霜冻护甲', '#e0f2fe', 12);
+      return true;
+    }
+    if (id === 'carrion_swarm') {
+      if (!target) return false;
+      const ang = Math.atan2(target.y - tile.y, target.x - tile.x);
+      const victims = enemies.filter((t) => {
+        const d = hexDist(tile, t);
+        if (d > 3.4) return false;
+        const a = Math.atan2(t.y - tile.y, t.x - tile.x);
+        let diff = Math.abs(a - ang);
+        if (diff > Math.PI) diff = Math.PI * 2 - diff;
+        return diff < 0.75 || d <= 1.2;
+      });
+      if (!victims.length) return false;
+      let dealt = 0;
+      for (const v of victims) {
+        spawnBurst(v.x, v.y - 8, '#c084fc', 6, 44, false);
+        const before = v.unit ? v.unit.hp : 0;
+        heroDamage(v, 60 * sp, h);
+        dealt += Math.max(0, before - (v.unit ? v.unit.hp : 0));
+      }
+      if (dealt > 0) healUnit(tile, Math.round(dealt * 0.5), '#d8b4fe');
+      addFloatingText(tile.x, tile.y - 34, '🦇 腐臭蜂群', '#e9d5ff', 12);
+      return true;
+    }
+    return false;
+  }
+
+  function updateHero(tile, h, dt) {
+    if (h.castAnim > 0) h.castAnim = Math.max(0, h.castAnim - dt * 2.2);
+    if (h.avatarTimer > 0) h.avatarTimer = Math.max(0, h.avatarTimer - dt);
+    if (h.metamorphTimer > 0) {
+      h.metamorphTimer = Math.max(0, h.metamorphTimer - dt);
+      if (h.metamorphTimer <= 0) {
+        h.range = h.baseRange;
+        h.kind = 'melee';
+        const bonus = h.metamorphBonus || 0;
+        h.metamorphBonus = 0;
+        h.maxHp = Math.max(1, h.maxHp - bonus);
+        h.hp = Math.max(1, Math.min(h.hp, h.maxHp));
+        addFloatingText(tile.x, tile.y - 34, '变身结束', '#e9d5ff', 11);
+      }
+    }
+    if (h.bladestormTimer > 0) {
+      h.bladestormTimer = Math.max(0, h.bladestormTimer - dt);
+      h.bladestormTick -= dt;
+      if (h.bladestormTick <= 0) {
+        h.bladestormTick = 0.4;
+        const sp = heroSkillPower(h);
+        spawnVfx({ kind: 'boss_whirlwind', x: tile.x, y: tile.y, radius: state.hexR * 2.0, life: 0.38, maxLife: 0.38 });
+        for (const e of enemiesOf('player')) {
+          if (hexDist(tile, e) <= 1.8) heroDamage(e, 34 * sp, h);
+        }
+      }
+      if (tile.unit !== h || h.hp <= 0) return;
+    }
+    h.autoCd -= dt;
+    if (h.autoCd <= 0 && !(h.stunTimer > 0) && !(h.freezeTimer > 0)) {
+      const cast = castHeroAutoSkill(tile, h);
+      const def = HEROES[h.heroId];
+      h.autoCd = cast ? (def ? def.auto.cd : 7) : 0.5;
+    }
+  }
+
+  function updateHeroAuras(dt) {
+    for (const t of state.tiles) {
+      const u = t.unit;
+      if (!u) continue;
+      if (u.frostArmorTimer > 0) u.frostArmorTimer = Math.max(0, u.frostArmorTimer - dt);
+      if (u.divineShieldTimer > 0) u.divineShieldTimer = Math.max(0, u.divineShieldTimer - dt);
+      if (u.trueshotTimer > 0) u.trueshotTimer = Math.max(0, u.trueshotTimer - dt);
+      if (u.heroRootTimer > 0) u.heroRootTimer = Math.max(0, u.heroRootTimer - dt);
+    }
+    if (state.altarCooldown > 0) state.altarCooldown = Math.max(0, state.altarCooldown - dt);
+    if (state.tranquilityTimer > 0) {
+      state.tranquilityTimer = Math.max(0, state.tranquilityTimer - dt);
+      state.tranquilityTick -= dt;
+      if (state.tranquilityTick <= 0) {
+        state.tranquilityTick = 0.5;
+        for (const a of alliesOf('player')) {
+          if (a.unit.hp < a.unit.maxHp) healUnit(a, Math.round((state.tranquilityHeal || 20)), '#bbf7d0');
+        }
+      }
+    }
+    if (state.heroShockwaves && state.heroShockwaves.length) {
+      for (let i = state.heroShockwaves.length - 1; i >= 0; i--) {
+        const sw = state.heroShockwaves[i];
+        sw.timer -= dt;
+        if (sw.timer > 0) continue;
+        state.heroShockwaves.splice(i, 1);
+      }
+    }
+    syncAltarFlags();
+  }
+
+  // ----- Manual ultimates -----
+  function castHeroUltimate() {
+    if (state.phase !== 'playing' || state.ultEnergy < 100) return false;
+    const ht = findHeroTile();
+    if (!ht) return false;
+    const h = ht.unit;
+    const def = HEROES[h.heroId];
+    if (!def) return false;
+    const sp = heroSkillPower(h);
+    state.ultEnergy = 0;
+    state.ultReadyHold = 0;
+    state.ultCasts++;
+    state.shake = 0.85;
+    h.castAnim = 1;
+    SFX.ultimate();
+    showToast(def.icon + ' ' + def.name + ' 释放大招：' + def.ult.name + '！');
+    const id = def.ult.id;
+
+    if (id === 'blizzard') {
+      const best = densestEnemyTile('player', 2) || ht;
+      state.blizzardZones.push({ x: best.x, y: best.y, r: state.hexR * 2.85, timer: 3.5, maxTimer: 3.5, tickTimer: 0.05, team: 'player', dmg: Math.round(72 * sp) });
+      spawnBurst(best.x, best.y, '#bae6fd', 18, 80, true);
+    } else if (id === 'avatar') {
+      h.avatarTimer = 7.0;
+      h.stunTimer = 0;
+      h.freezeTimer = 0;
+      spawnVfx({ kind: 'hero_levelup', x: ht.x, y: ht.y, life: 0.9, maxLife: 0.9 });
+      addFloatingText(ht.x, ht.y - 44, '⚡ 天神下凡!', '#fde047', 15);
+    } else if (id === 'divine_shield') {
+      for (const a of alliesOf('player')) {
+        if (a === ht || hexDist(ht, a) <= 3.2) {
+          a.unit.divineShieldTimer = 4.5;
+          healUnit(a, Math.round(a.unit.maxHp * 0.18 * sp), '#fef08a');
+        }
+      }
+      spawnVfx({ kind: 'hero_ring', x: ht.x, y: ht.y + 2, radius: state.hexR * 3.4, color: 'rgba(253, 224, 71, 0.95)', life: 0.6, maxLife: 0.6 });
+    } else if (id === 'bladestorm') {
+      h.bladestormTimer = 3.5;
+      h.bladestormTick = 0.05;
+      h.stunTimer = 0;
+    } else if (id === 'blood_shockwave') {
+      state.bloodlustTimer = 6.0;
+      for (const a of alliesOf('player')) {
+        if (a.unit.isCitadel || a.unit.kind === 'mine') continue;
+        a.unit.isFrenzy = true;
+        healUnit(a, Math.round(a.unit.maxHp * 0.15), '#fca5a5');
+      }
+      // piercing shockwave toward the nearest enemy
+      const tgt = enemiesOf('player').sort((a, b) => hexDist(ht, a) - hexDist(ht, b))[0];
+      if (tgt) {
+        const dx = tgt.x - ht.x;
+        const dy = tgt.y - ht.y;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const ux = dx / len;
+        const uy = dy / len;
+        spawnVfx({ kind: 'hero_beam', sx: ht.x, sy: ht.y - 6, tx: ht.x + ux * state.hexR * 9, ty: ht.y - 6 + uy * state.hexR * 9, color: '#f97316', width: 14, life: 0.45, maxLife: 0.45 });
+        for (const e of enemiesOf('player')) {
+          const vx = e.x - ht.x;
+          const vy = e.y - ht.y;
+          const along = vx * ux + vy * uy;
+          const perp = Math.abs(vx * uy - vy * ux);
+          if (along > -10 && along < state.hexR * 9.5 && perp < state.hexR * 1.3) {
+            heroDamage(e, 150 * sp, h);
+          }
+        }
+      }
+    } else if (id === 'spirit_wolves') {
+      const n = spawnHeroSummons('wolf', 3, ht, sp);
+      addFloatingText(ht.x, ht.y - 40, '🐺 幽灵狼群 x' + n, '#c7d2fe', 13);
+    } else if (id === 'metamorphosis') {
+      if (!(h.metamorphTimer > 0)) {
+        h.metamorphBonus = Math.round(h.baseHeroHp * 0.6 * heroLevelMult(h.heroLevel, 0.18));
+        h.maxHp += h.metamorphBonus;
+        h.hp += h.metamorphBonus;
+      }
+      h.metamorphTimer = 8.0;
+      h.range = 4.2;
+      h.kind = 'ranged';
+      spawnVfx({ kind: 'hero_ring', x: ht.x, y: ht.y + 2, radius: state.hexR * 2.2, color: 'rgba(192, 132, 252, 0.95)', life: 0.6, maxLife: 0.6 });
+      addFloatingText(ht.x, ht.y - 44, '👿 恶魔变身!', '#e9d5ff', 15);
+    } else if (id === 'starfall') {
+      const pCit = tileAtColRow(P_CIT[0], P_CIT[1]);
+      const enemies = enemiesOf('player').sort((a, b) => {
+        if (a.unit.isCitadel !== b.unit.isCitadel) return a.unit.isCitadel ? 1 : -1;
+        return hexDist(a, pCit) - hexDist(b, pCit);
+      }).slice(0, 7);
+      for (const et of enemies) {
+        state.starfallBeams.push({ x: et.x, y: et.y - 6, timer: 0.85, maxTimer: 0.85 });
+        spawnBurst(et.x, et.y - 8, '#e879f9', 12, 74, true);
+        heroDamage(et, (et.unit.isCitadel ? 115 : 170) * sp, h);
+      }
+    } else if (id === 'tranquility') {
+      state.tranquilityTimer = 5.0;
+      state.tranquilityTick = 0.1;
+      state.tranquilityHeal = Math.round(h.maxHp * 0.045 * sp + 18);
+      for (const a of alliesOf('player')) spawnVfx({ kind: 'boss_tranquility', x: a.x, y: a.y, radius: state.hexR * 1.2, life: 0.65, maxLife: 0.65 });
+    } else if (id === 'army_of_dead') {
+      for (const a of alliesOf('player')) healUnit(a, Math.round(a.unit.maxHp * 0.30), '#86efac');
+      const n = spawnHeroSummons('undead', 5, ht, sp);
+      addFloatingText(ht.x, ht.y - 40, '☠️ 亡者大军 x' + n, '#d8b4fe', 13);
+    } else if (id === 'death_and_decay') {
+      const best = densestEnemyTile('player', 2);
+      if (best) {
+        state.plaguePools.push({ tileKey: best.key, x: best.x, y: best.y, timer: 4.0, maxTimer: 4.0, tickTimer: 0.3, team: 'player', dmg: 20, isNecrotic: true, isDecay: true, pctDmg: 0.06 * sp });
+        spawnBurst(best.x, best.y, '#a855f7', 18, 70, true);
+      }
+    } else if (id === 'infernal') {
+      const best = densestEnemyTile('player', 2);
+      if (best) {
+        spawnVfx({ kind: 'shockwave', x: best.x, y: best.y, color: '#fb923c', fill: 'rgba(251,146,60,0.28)', maxRadius: state.hexR * 2.6, life: 0.5, maxLife: 0.5 });
+        state.shake = 1.1;
+        for (const e of enemiesOf('player')) {
+          if (hexDist(best, e) <= 2.2) {
+            stunTile(e, 2.0);
+            heroDamage(e, 120 * sp, h);
+          }
+        }
+        const spot = !best.unit && !best.isAltarSite ? best : getNeighbors(best).find((nb) => !nb.obstacle && !nb.unit && !nb.isAltarSite);
+        if (spot) {
+          if (spot.owner !== 'player') flipTileTo(spot, 'player');
+          const inf = makeHeroSummon('infernal', spot);
+          inf.maxHp = Math.round(inf.maxHp * sp);
+          inf.hp = inf.maxHp;
+          inf.dmg = Math.round(inf.dmg * sp);
+          spot.unit = inf;
+          assignUnitLane(inf, spot);
+          spawnBurst(spot.x, spot.y - 8, '#fb923c', 20, 80, true);
+          addFloatingText(spot.x, spot.y - 34, '☄️ 地狱火!', '#fdba74', 14);
+        }
+      }
+    }
+    updateHud();
+    return true;
+  }
+
+  // ----- Bottom button -----
+  let lastPortraitHero = '';
+  function drawBottomPortrait(heroId) {
+    const cv = dom.ultPortrait;
+    if (!cv) return;
+    if (lastPortraitHero === heroId && cv.dataset.models === String(!!global.HEX_HERO_MODELS)) return;
+    lastPortraitHero = heroId;
+    cv.dataset.models = String(!!global.HEX_HERO_MODELS);
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    if (global.HEX_RENDERER && global.HEX_RENDERER.drawHeroPortrait) global.HEX_RENDERER.drawHeroPortrait(c, heroId, cv.width);
+  }
+
+  function updateHeroButton() {
+    if (!dom.btnUltimate) return;
+    const t = altarTile();
+    const st = t && t.unit && t.unit.isAltar ? t.unit.altarState : 'none';
+    const ht = findHeroTile();
+    const btn = dom.btnUltimate;
+    btn.disabled = false;
+    btn.classList.remove('hero-mode-build', 'hero-mode-rebuild', 'hero-mode-spin', 'hero-mode-cooldown', 'hero-mode-hero', 'poor');
+    let mode = 'build';
+    let icon = '🏛️';
+    let name = '建祭坛 100金';
+    let sub = '解锁英雄';
+    let pct = 0;
+    let fillBg = 'linear-gradient(90deg, rgba(250, 204, 21, 0.25) 0%, rgba(250, 204, 21, 0.4) 100%)';
+    let ready = false;
+    let portrait = null;
+
+    if (ht) {
+      const h = ht.unit;
+      const def = HEROES[h.heroId];
+      mode = 'hero';
+      portrait = h.heroId;
+      icon = def ? def.ult.icon : '✨';
+      name = h.name + ' ' + h.heroLevel + '级 · ' + (def ? def.ult.name : '大招');
+      pct = Math.min(100, Math.floor(state.ultEnergy));
+      ready = pct >= 100 && state.phase === 'playing';
+      sub = '怒气 ' + pct + '%';
+      const col = def ? def.ult.color : '#60a5fa';
+      fillBg = ready ? 'linear-gradient(90deg, ' + col + ' 0%, #fde047 100%)' : 'linear-gradient(90deg, ' + col + '66 0%, ' + col + 'aa 100%)';
+    } else if (st === 'foundation' || st === 'ruin' || st === 'none') {
+      mode = st === 'ruin' ? 'rebuild' : 'build';
+      name = (st === 'ruin' ? '重建' : '建祭坛') + ' 100金';
+      sub = st === 'ruin' ? '祭坛已毁' : '解锁英雄';
+      if (state.gold < ALTAR_COST) btn.classList.add('poor');
+    } else if (state.altarCooldown > 0) {
+      mode = 'cooldown';
+      icon = '⏳';
+      name = '冷却 ' + Math.ceil(state.altarCooldown) + '秒';
+      sub = '30金加速';
+      pct = 100 * (1 - state.altarCooldown / ALTAR_DEATH_CD);
+      fillBg = 'linear-gradient(90deg, rgba(148, 163, 184, 0.35) 0%, rgba(148, 163, 184, 0.55) 100%)';
+    } else {
+      mode = 'spin';
+      icon = '🎰';
+      name = '唤英雄 80金';
+      sub = '三轮定级';
+      if (state.gold < HERO_SPIN_COST) btn.classList.add('poor');
+    }
+
+    btn.classList.add('hero-mode-' + mode);
+    btn.classList.toggle('ready', ready);
+    if (dom.ultPortrait) {
+      dom.ultPortrait.classList.toggle('hidden', !portrait);
+      if (portrait) drawBottomPortrait(portrait);
+    }
+    dom.ultIcon.textContent = icon;
+    dom.ultIcon.classList.toggle('hidden', !!portrait);
+    dom.ultName.textContent = name;
+    dom.ultPct.textContent = sub;
+    dom.ultFill.style.width = (mode === 'hero' || mode === 'cooldown' ? pct : 0) + '%';
+    dom.ultFill.style.background = fillBg;
+    btn.title = name;
+  }
+
   function handleTileTap(sx, sy) {
     if (state.phase !== 'playing') return;
     const world = screenToWorld(sx, sy);
     const tile = findTileAtPoint(world.x, world.y);
     if (!tile || tile.obstacle) return;
+    if (tile.isAltarSite) {
+      handleAltarTap();
+      return;
+    }
 
     if (tile.owner === 'player' && !tile.unit) {
       if (!trySummonOnTile(tile)) {
@@ -4029,7 +5273,7 @@
     state.autoBuy = !state.autoBuy;
     dom.btnAuto.classList.toggle('active', state.autoBuy);
     dom.btnAuto.setAttribute('aria-pressed', String(state.autoBuy));
-    showToast(state.autoBuy ? '👆 自动抽兵已开启' : '自动抽兵已关闭');
+    showToast(state.autoBuy ? '已开启自动出兵' : '已关闭自动出兵');
   });
 
   dom.btnSound.addEventListener('click', () => {
@@ -4089,7 +5333,14 @@
   if (dom.btnUltimate) {
     dom.btnUltimate.addEventListener('click', () => {
       SFX.unlock();
-      castPlayerUltimate();
+      handleHeroButton();
+    });
+  }
+  if (dom.slotModal) {
+    dom.slotModal.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      SFX.unlock();
+      instantStopSlot();
     });
   }
   dom.btnSwitchRace.addEventListener('click', openRacePicker);
@@ -4111,6 +5362,7 @@
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     stepGame(dt);
+    updateSlot(now);
     renderFrame(ctx, state, state.canvasW, state.canvasH);
     if (fxCtx && state.phase === 'victory') {
       fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
@@ -4173,6 +5425,25 @@
     worldToScreen,
     getNeighbors,
     getPopulation,
+    heroApi: {
+      altarTile,
+      buildAltar,
+      handleAltarTap,
+      handleHeroButton,
+      openHeroSlot,
+      rollSlotOutcome,
+      instantStopSlot,
+      summonHero,
+      findHeroTile,
+      grantHeroXp,
+      castHeroUltimate,
+      castHeroAutoSkill,
+      destroyAltar,
+      applyDamage,
+      isOpen: () => slot.open,
+      slotPhase: () => slot.phase,
+      slotResult: () => slot.result
+    },
     step: (sec) => {
       const steps = Math.ceil(sec / 0.04);
       for (let i = 0; i < steps; i++) stepGame(0.04);

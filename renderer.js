@@ -2460,6 +2460,633 @@
     nightelf: [-26, -34, -39],
     undead: [-27, -31, -39]
   };
+  // ===== v14 · 英雄祭坛 & 12 位英雄（优先使用 hero-models.js，缺失时使用内置矢量兜底） =====
+  function heroModelsApi() {
+    const api = global.HEX_HERO_MODELS;
+    return api && typeof api === 'object' ? api : null;
+  }
+
+  function safeModelCall(fn, args) {
+    try {
+      fn.apply(null, args);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  const ALTAR_THEME = {
+    human: { stone: '#cbd5e1', stoneDark: '#64748b', glow: '#60a5fa', accent: '#facc15', rune: '#93c5fd' },
+    orc: { stone: '#78716c', stoneDark: '#44403c', glow: '#f97316', accent: '#ef4444', rune: '#fdba74' },
+    nightelf: { stone: '#a7b4a0', stoneDark: '#3f6212', glow: '#c084fc', accent: '#e9d5ff', rune: '#d8b4fe' },
+    undead: { stone: '#6b7280', stoneDark: '#1f2937', glow: '#a855f7', accent: '#4ade80', rune: '#d8b4fe' }
+  };
+
+  function drawFallbackAltar(ctx, raceId, o) {
+    const th = ALTAR_THEME[raceId] || ALTAR_THEME.human;
+    const r = o.r || 30;
+    const k = r / 34;
+    const t = o.t || 0;
+    const st = o.state || 'foundation';
+    const pulse = 0.55 + 0.35 * Math.sin(t * 4.2);
+    ctx.save();
+    ctx.translate(o.x || 0, o.y || 0);
+    ctx.scale(k, k);
+
+    // Ground rune ring
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 25, 12, 0, 0, Math.PI * 2);
+    ctx.fillStyle = st === 'ruin' ? 'rgba(30, 30, 30, 0.45)' : 'rgba(15, 23, 42, 0.35)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = st === 'ruin' ? 'rgba(120, 113, 108, 0.8)' : th.glow;
+    ctx.globalAlpha = st === 'foundation' ? pulse : 0.9;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6 + t * (st === 'foundation' ? 0.6 : 0.15);
+      const rx = Math.cos(a) * 22;
+      const ry = 6 + Math.sin(a) * 10;
+      ctx.fillStyle = st === 'ruin' ? '#78716c' : th.rune;
+      ctx.fillRect(rx - 1.4, ry - 1.4, 2.8, 2.8);
+    }
+
+    const drawBlock = (x, y, w, h, fill, stroke) => {
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = stroke || '#1b1f2a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.fill();
+      ctx.stroke();
+    };
+
+    if (st === 'foundation') {
+      // Flat glowing rune base with 4 corner marker stones
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 19, 9, 0, 0, Math.PI * 2);
+      ctx.fillStyle = th.stoneDark;
+      ctx.fill();
+      ctx.strokeStyle = '#1b1f2a';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 13, 6, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = th.rune;
+      ctx.globalAlpha = pulse;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      [[-17, 2], [17, 2], [-9, 11], [9, 11]].forEach((p) => {
+        drawBlock(p[0] - 3, p[1] - 6, 6, 7, th.stone, '#1b1f2a');
+      });
+      // Rising rune light
+      const lg = ctx.createLinearGradient(0, 4, 0, -26);
+      lg.addColorStop(0, th.glow);
+      lg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = 0.35 + 0.25 * pulse;
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(-9, 3);
+      ctx.lineTo(9, 3);
+      ctx.lineTo(5, -26);
+      ctx.lineTo(-5, -26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      return;
+    }
+
+    if (st === 'ruin') {
+      // Broken altar: cracked base + scattered rubble + smoke wisps
+      drawBlock(-18, -2, 36, 10, '#57534e', '#1c1917');
+      ctx.fillStyle = '#44403c';
+      ctx.beginPath();
+      ctx.moveTo(-12, -2); ctx.lineTo(-9, -12); ctx.lineTo(-2, -9); ctx.lineTo(1, -14); ctx.lineTo(6, -6); ctx.lineTo(12, -2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#1c1917';
+      ctx.stroke();
+      [[-22, 8, 7], [20, 6, 6], [14, 12, 5], [-14, 13, 4]].forEach((p) => {
+        ctx.fillStyle = '#78716c';
+        ctx.beginPath();
+        ctx.ellipse(p[0], p[1], p[2], p[2] * 0.6, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-4, 0); ctx.lineTo(-1, 4); ctx.lineTo(-5, 8);
+      ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        const ph = (t * 0.5 + i * 0.33) % 1;
+        ctx.globalAlpha = 0.35 * (1 - ph);
+        ctx.fillStyle = '#a8a29e';
+        ctx.beginPath();
+        ctx.arc(-4 + i * 5 + Math.sin(t + i) * 2, -12 - ph * 18, 3 + ph * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      return;
+    }
+
+    // active / cooldown: stepped altar with twin pillars, race crest and floating crystal
+    drawBlock(-21, 0, 42, 9, th.stoneDark, '#1b1f2a');
+    drawBlock(-17, -6, 34, 7, th.stone, '#1b1f2a');
+    drawBlock(-12, -12, 24, 7, th.stone, '#1b1f2a');
+    // pillars
+    drawBlock(-20, -26, 6, 21, th.stone, '#1b1f2a');
+    drawBlock(14, -26, 6, 21, th.stone, '#1b1f2a');
+    drawBlock(-22, -29, 10, 4, th.accent, '#1b1f2a');
+    drawBlock(12, -29, 10, 4, th.accent, '#1b1f2a');
+    // back arch
+    ctx.strokeStyle = th.stone;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, -26, 17, Math.PI, 0);
+    ctx.stroke();
+    ctx.strokeStyle = '#1b1f2a';
+    ctx.lineWidth = 1;
+    // crest on altar face
+    ctx.fillStyle = th.accent;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(4, -6);
+    ctx.lineTo(0, -2);
+    ctx.lineTo(-4, -6);
+    ctx.closePath();
+    ctx.fill();
+
+    const dim = st === 'cooldown';
+    const bob = Math.sin(t * 2.6) * 2;
+    const cg = ctx.createRadialGradient(0, -24 + bob, 1, 0, -24 + bob, 16);
+    cg.addColorStop(0, dim ? 'rgba(148, 163, 184, 0.55)' : th.glow);
+    cg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(0, -24 + bob, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = dim ? '#94a3b8' : th.rune;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -33 + bob);
+    ctx.lineTo(6, -24 + bob);
+    ctx.lineTo(0, -15 + bob);
+    ctx.lineTo(-6, -24 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    if (dim) {
+      // cooldown clock ring
+      const ratio = Math.max(0, Math.min(1, o.cooldownRatio || 0));
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -24, 13, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, -24, 13, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - ratio));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawAltarSprite(ctx, tile, unit, r, time, state) {
+    const api = heroModelsApi();
+    let st = unit.altarState || 'foundation';
+    const cd = (state && state.altarCooldown) || 0;
+    if (st === 'active' && cd > 0 && !(state && state.heroAlive)) st = 'cooldown';
+    const opts = {
+      x: 0,
+      y: 0,
+      r,
+      state: st,
+      team: unit.team || 'player',
+      t: time,
+      hpRatio: unit.maxHp ? Math.max(0, Math.min(1, unit.hp / unit.maxHp)) : 1,
+      cooldownRatio: st === 'cooldown' ? Math.max(0, Math.min(1, cd / 10)) : 0
+    };
+    if (api && typeof api.drawAltar === 'function' && safeModelCall(api.drawAltar, [ctx, unit.raceId, opts])) return;
+    drawFallbackAltar(ctx, unit.raceId, opts);
+  }
+
+  const HERO_LOOK = {
+    human_archmage: { robe: '#2563eb', trim: '#facc15', skin: '#fcd9b6', hair: '#e5e7eb', weapon: 'staff', wcol: '#93c5fd', hat: 'wizard' },
+    human_mk: { robe: '#b45309', trim: '#fde047', skin: '#f5c9a0', hair: '#78350f', weapon: 'hammer', wcol: '#94a3b8', hat: 'helm' },
+    human_paladin: { robe: '#e5e7eb', trim: '#facc15', skin: '#fcd9b6', hair: '#f59e0b', weapon: 'hammer', wcol: '#fde68a', hat: 'hood' },
+    orc_blademaster: { robe: '#7f1d1d', trim: '#f97316', skin: '#65a30d', hair: '#111827', weapon: 'katana', wcol: '#e5e7eb', hat: 'topknot' },
+    orc_tc: { robe: '#78350f', trim: '#ef4444', skin: '#854d0e', hair: '#292524', weapon: 'totem', wcol: '#a8a29e', hat: 'horns' },
+    orc_farseer: { robe: '#1e3a8a', trim: '#f8fafc', skin: '#4d7c0f', hair: '#f8fafc', weapon: 'staff', wcol: '#38bdf8', hat: 'wolf' },
+    ne_dh: { robe: '#3b0764', trim: '#a855f7', skin: '#c4b5fd', hair: '#1e1b4b', weapon: 'glaive', wcol: '#4ade80', hat: 'blindfold' },
+    ne_potm: { robe: '#6d28d9', trim: '#e9d5ff', skin: '#93c5fd', hair: '#1e40af', weapon: 'bow', wcol: '#fde68a', hat: 'tiara' },
+    ne_kotg: { robe: '#365314', trim: '#a3e635', skin: '#d6b48a', hair: '#f5f5dc', weapon: 'staff', wcol: '#84cc16', hat: 'antlers' },
+    ud_dk: { robe: '#1e1b4b', trim: '#818cf8', skin: '#cbd5e1', hair: '#e0e7ff', weapon: 'sword', wcol: '#67e8f9', hat: 'helm' },
+    ud_lich: { robe: '#312e81', trim: '#67e8f9', skin: '#a5f3fc', hair: '#0f172a', weapon: 'staff', wcol: '#a855f7', hat: 'skull' },
+    ud_dreadlord: { robe: '#4c1d95', trim: '#c084fc', skin: '#a78bfa', hair: '#1f2937', weapon: 'claw', wcol: '#f0abfc', hat: 'demonhorns' }
+  };
+
+  // Draws a hero figure centered at (0,0) feet around y=+10, roughly 34px tall.
+  function drawFallbackHeroFigure(ctx, heroId, o) {
+    const L = HERO_LOOK[heroId] || HERO_LOOK.human_archmage;
+    const t = o.phase || 0;
+    const form = o.buffForm || null;
+    const face = o.facing != null && Math.cos(o.facing) < 0 ? -1 : 1;
+    const atk = o.atkAnim || 0;
+    const cast = o.castAnim || 0;
+    let robe = L.robe;
+    let skin = L.skin;
+    if (form === 'avatar') { robe = '#ca8a04'; }
+    if (form === 'metamorphosis') { robe = '#581c87'; skin = '#7e22ce'; }
+    ctx.save();
+    ctx.scale(face, 1);
+    const swing = Math.sin(atk * Math.PI) * 0.9;
+
+    if (form === 'metamorphosis') {
+      // demon wings
+      ctx.fillStyle = '#3b0764';
+      ctx.strokeStyle = '#1b1f2a';
+      ctx.lineWidth = 1.2;
+      for (const sd of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(sd * 4, -12);
+        ctx.quadraticCurveTo(sd * 22, -26 - Math.sin(t * 5) * 2, sd * 26, -8);
+        ctx.quadraticCurveTo(sd * 18, -8, sd * 14, -2);
+        ctx.quadraticCurveTo(sd * 10, -6, sd * 4, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // legs
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(-6, 2, 4.5, 8);
+    ctx.fillRect(1.5, 2, 4.5, 8);
+    // body / robe
+    ctx.fillStyle = robe;
+    ctx.strokeStyle = '#1b1f2a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-8, 4);
+    ctx.lineTo(-7, -12);
+    ctx.lineTo(7, -12);
+    ctx.lineTo(8.5, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = L.trim;
+    ctx.fillRect(-8, -1, 16.5, 2.2);
+    // shoulders
+    ctx.fillStyle = form === 'avatar' ? '#fde047' : L.trim;
+    ctx.beginPath();
+    ctx.ellipse(-7.5, -11, 4, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(7.5, -11, 4, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // head
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.arc(0.5, -17.5, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // headgear
+    ctx.fillStyle = L.hair;
+    ctx.strokeStyle = '#1b1f2a';
+    if (L.hat === 'wizard') {
+      ctx.fillStyle = robe;
+      ctx.beginPath();
+      ctx.moveTo(-8, -20); ctx.lineTo(8, -20); ctx.lineTo(2, -34); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = L.trim; ctx.fillRect(-8, -22, 16, 2);
+    } else if (L.hat === 'helm') {
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath(); ctx.arc(0.5, -18.5, 6.4, Math.PI, 0); ctx.fill(); ctx.stroke();
+      ctx.fillRect(-1, -27, 2.2, 6);
+    } else if (L.hat === 'hood') {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.arc(0.5, -18, 7.2, Math.PI * 0.95, Math.PI * 2.05); ctx.fill(); ctx.stroke();
+    } else if (L.hat === 'topknot') {
+      ctx.beginPath(); ctx.arc(0.5, -20, 5.5, Math.PI, 0); ctx.fill();
+      ctx.fillRect(-1.5, -29, 3, 7);
+    } else if (L.hat === 'horns') {
+      ctx.fillStyle = '#f5f5dc';
+      ctx.beginPath(); ctx.moveTo(-5, -21); ctx.quadraticCurveTo(-14, -24, -12, -31); ctx.quadraticCurveTo(-8, -26, -3, -23); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, -21); ctx.quadraticCurveTo(15, -24, 13, -31); ctx.quadraticCurveTo(9, -26, 4, -23); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (L.hat === 'wolf') {
+      ctx.fillStyle = '#e5e7eb';
+      ctx.beginPath(); ctx.moveTo(-7, -19); ctx.lineTo(-5, -28); ctx.lineTo(-1, -22); ctx.lineTo(3, -29); ctx.lineTo(7, -19); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (L.hat === 'blindfold') {
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(-5.5, -19.5, 12, 2.6);
+      ctx.fillStyle = '#1e1b4b';
+      ctx.beginPath(); ctx.arc(0.5, -21, 5.6, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#e9d5ff';
+      ctx.beginPath(); ctx.moveTo(-5, -22); ctx.lineTo(-9, -30); ctx.lineTo(-2, -23); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(6, -22); ctx.lineTo(10, -30); ctx.lineTo(3, -23); ctx.closePath(); ctx.fill();
+    } else if (L.hat === 'tiara') {
+      ctx.beginPath(); ctx.arc(0.5, -19, 6.2, Math.PI, 0); ctx.fill();
+      ctx.fillRect(-6.5, -20, 2.5, 9);
+      ctx.fillStyle = '#f0abfc';
+      ctx.beginPath(); ctx.arc(0.5, -24, 1.8, 0, Math.PI * 2); ctx.fill();
+    } else if (L.hat === 'antlers') {
+      ctx.strokeStyle = '#d6d3d1';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-3, -22); ctx.lineTo(-8, -30); ctx.moveTo(-6, -26); ctx.lineTo(-11, -27);
+      ctx.moveTo(4, -22); ctx.lineTo(9, -30); ctx.moveTo(7, -26); ctx.lineTo(12, -27);
+      ctx.stroke();
+      ctx.fillStyle = L.hair;
+      ctx.beginPath(); ctx.arc(0.5, -20, 5.6, Math.PI, 0); ctx.fill();
+    } else if (L.hat === 'skull') {
+      ctx.fillStyle = '#1e1b4b';
+      ctx.beginPath(); ctx.moveTo(-7, -17); ctx.lineTo(-6, -26); ctx.lineTo(7, -26); ctx.lineTo(8, -17); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (L.hat === 'demonhorns') {
+      ctx.fillStyle = '#292524';
+      ctx.beginPath(); ctx.moveTo(-5, -21); ctx.quadraticCurveTo(-12, -28, -6, -33); ctx.quadraticCurveTo(-7, -27, -2, -23); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(6, -21); ctx.quadraticCurveTo(13, -28, 7, -33); ctx.quadraticCurveTo(8, -27, 3, -23); ctx.closePath(); ctx.fill();
+    }
+    // eyes
+    ctx.fillStyle = (heroId === 'ud_lich' || heroId === 'ud_dk') ? '#67e8f9' : (heroId === 'ne_dh' ? '#4ade80' : '#0f172a');
+    if (L.hat !== 'blindfold' && L.hat !== 'skull') {
+      ctx.fillRect(-2.4, -18, 1.6, 1.8);
+      ctx.fillRect(2, -18, 1.6, 1.8);
+    } else if (L.hat === 'skull') {
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(-2.6, -19, 2, 2);
+      ctx.fillRect(1.8, -19, 2, 2);
+    }
+
+    // weapon arm
+    ctx.save();
+    ctx.translate(8, -8);
+    ctx.rotate(-0.3 - swing - cast * 0.8);
+    ctx.strokeStyle = '#1b1f2a';
+    ctx.lineWidth = 1.2;
+    if (L.weapon === 'staff') {
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(2, -20); ctx.stroke();
+      ctx.fillStyle = L.wcol;
+      ctx.beginPath(); ctx.arc(2, -22, 3.4 + cast * 1.5, 0, Math.PI * 2); ctx.fill();
+    } else if (L.weapon === 'hammer' || L.weapon === 'totem') {
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(2, -14); ctx.stroke();
+      ctx.fillStyle = L.wcol;
+      ctx.strokeStyle = '#1b1f2a';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-3.5, -21, 11, 8);
+      ctx.strokeRect(-3.5, -21, 11, 8);
+    } else if (L.weapon === 'bow') {
+      ctx.strokeStyle = L.wcol;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(1, -4, 12, -Math.PI / 2.2, Math.PI / 2.2); ctx.stroke();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(5, -15); ctx.lineTo(5, 7); ctx.stroke();
+    } else if (L.weapon === 'glaive') {
+      ctx.strokeStyle = L.wcol;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(2, -4, 9, 0.4, Math.PI * 1.6); ctx.stroke();
+    } else if (L.weapon === 'claw') {
+      ctx.strokeStyle = L.wcol;
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath(); ctx.moveTo(i * 2, -2); ctx.lineTo(4 + i * 2.4, -10); ctx.stroke();
+      }
+    } else {
+      // sword / katana
+      ctx.fillStyle = L.wcol;
+      ctx.beginPath();
+      ctx.moveTo(0, 2); ctx.lineTo(1.5, -22); ctx.lineTo(4, -24); ctx.lineTo(3.6, 2);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-2, 1, 7, 2);
+    }
+    ctx.restore();
+
+    if (form === 'bladestorm') {
+      ctx.save();
+      ctx.rotate(t * 18);
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, -6, 18, 0, Math.PI * 0.7);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (form === 'avatar') {
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.9)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-4, -30); ctx.lineTo(-1, -25); ctx.lineTo(-5, -22); ctx.lineTo(0, -17);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawHeroSprite(ctx, unit, time) {
+    const api = heroModelsApi();
+    let form = null;
+    if (unit.avatarTimer > 0) form = 'avatar';
+    else if (unit.bladestormTimer > 0) form = 'bladestorm';
+    else if (unit.metamorphTimer > 0) form = 'metamorphosis';
+    const opts = {
+      x: 0,
+      y: 0,
+      r: 30,
+      team: unit.team || 'player',
+      facing: unit.facingAngle,
+      phase: time + (unit.animOffset || 0),
+      atkAnim: unit.atkAnim || 0,
+      castAnim: unit.castAnim || 0,
+      level: unit.heroLevel || 1,
+      buffForm: form,
+      hpRatio: unit.maxHp ? Math.max(0, Math.min(1, unit.hp / unit.maxHp)) : 1
+    };
+    if (api && typeof api.drawHero === 'function' && safeModelCall(api.drawHero, [ctx, unit.heroId, opts])) return;
+    drawFallbackHeroFigure(ctx, unit.heroId, opts);
+  }
+
+  function drawHeroPortraitFallback(ctx, heroId, size) {
+    const L = HERO_LOOK[heroId] || HERO_LOOK.human_archmage;
+    ctx.save();
+    const g = ctx.createRadialGradient(size * 0.5, size * 0.35, size * 0.05, size * 0.5, size * 0.5, size * 0.7);
+    g.addColorStop(0, '#1e3a8a');
+    g.addColorStop(1, '#0b1224');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    ctx.translate(size * 0.5, size * 0.62);
+    const sc = size / 46;
+    ctx.scale(sc, sc);
+    drawFallbackHeroFigure(ctx, heroId, { phase: 0, facing: 0 });
+    ctx.restore();
+    void L;
+  }
+
+  function drawHeroPortraitAny(ctx, heroId, size) {
+    const api = heroModelsApi();
+    if (api && typeof api.drawHeroPortrait === 'function') {
+      ctx.save();
+      const ok = safeModelCall(api.drawHeroPortrait, [ctx, heroId, size]);
+      ctx.restore();
+      if (ok) return;
+    }
+    drawHeroPortraitFallback(ctx, heroId, size);
+  }
+
+  function drawAltarBadges(ctx, unit, tile, r, time, state) {
+    const s = Math.max(0.74, r / 30);
+    const st = unit.altarState || 'foundation';
+    const gold = state ? state.gold : 0;
+    let text = '';
+    let affordable = true;
+    let fill = 'rgba(20, 42, 74, 0.94)';
+    if (st === 'foundation') { text = '建祭坛 100金'; affordable = gold >= 100; }
+    else if (st === 'ruin') { text = '重建 100金'; affordable = gold >= 100; fill = 'rgba(68, 64, 60, 0.94)'; }
+    else {
+      const heroAlive = !!(state && state.heroAlive);
+      const cd = (state && state.altarCooldown) || 0;
+      if (heroAlive) {
+        text = ((state && state.altarName) || '英雄祭坛');
+      } else if (cd > 0) {
+        text = '⏳' + Math.ceil(cd) + '秒 · 30金加速';
+        affordable = gold >= 30;
+      } else {
+        text = '✦ 唤英 80金';
+        affordable = gold >= 80;
+      }
+    }
+    ctx.save();
+    ctx.font = '900 ' + Math.round(9.5 * s) + 'px sans-serif';
+    const w = Math.max(40, ctx.measureText(text).width + 12);
+    const h = 13 * s;
+    const y = 13 * s;
+    drawRoundRect(ctx, -w / 2, y, w, h, 5);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = affordable ? '#ffe066' : '#94a3b8';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.fillStyle = affordable ? '#ffe678' : '#cbd5e1';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 0, y + h / 2 + 0.5);
+    ctx.restore();
+
+    if (st === 'active' && unit.hp < unit.maxHp) {
+      const bw = 36;
+      const bh = 4.5;
+      const by = -40 * s;
+      drawRoundRect(ctx, -bw / 2, by, bw, bh, 2);
+      ctx.fillStyle = 'rgba(10, 15, 28, 0.78)';
+      ctx.fill();
+      drawRoundRect(ctx, -bw / 2 + 1, by + 1, (bw - 2) * Math.max(0, unit.hp / unit.maxHp), bh - 2, 2);
+      ctx.fillStyle = '#4ef28a';
+      ctx.fill();
+    }
+  }
+
+  function drawHeroBadges(ctx, unit, r) {
+    const s = Math.max(0.74, r / 30);
+    const lv = unit.heroLevel || 1;
+    // Lv badge + hero name above HP bar
+    const by = -40 * s;
+    const bw = 34;
+    const bh = 5;
+    const ratio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
+    drawRoundRect(ctx, -bw / 2, by, bw, bh, 2.5);
+    ctx.fillStyle = 'rgba(10, 15, 28, 0.82)';
+    ctx.fill();
+    if (ratio > 0) {
+      drawRoundRect(ctx, -bw / 2 + 1, by + 1, (bw - 2) * ratio, bh - 2, 2);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fill();
+    }
+    if (unit.shield > 0) {
+      drawRoundRect(ctx, -bw / 2, by - 3.4, bw * Math.min(1, unit.shield / Math.max(1, unit.maxShield || unit.maxHp * 0.3)), 2.6, 1.3);
+      ctx.fillStyle = '#fde047';
+      ctx.fill();
+    }
+    const label = lv + '级';
+    ctx.save();
+    ctx.font = '900 9px sans-serif';
+    const lw = 24;
+    const lh = 11;
+    const lx = -bw / 2 - lw - 2;
+    drawRoundRect(ctx, lx, by - 3, lw, lh, 4);
+    ctx.fillStyle = lv >= 5 ? '#b45309' : '#1d4ed8';
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#fff7cc';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, lx + lw / 2, by - 3 + lh / 2 + 0.5);
+    ctx.restore();
+
+    // XP sliver under HP bar
+    if (lv < 5 && unit.heroXpNext > 0) {
+      const xr = Math.max(0, Math.min(1, (unit.heroXp || 0) / unit.heroXpNext));
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+      ctx.fillRect(-bw / 2, by + bh + 0.8, bw, 1.8);
+      ctx.fillStyle = '#c084fc';
+      ctx.fillRect(-bw / 2, by + bh + 0.8, bw * xr, 1.8);
+    }
+  }
+
+  function drawHeroGroundAura(ctx, unit, s, time) {
+    const pulse = 0.6 + 0.3 * Math.sin(time * 5 + (unit.animOffset || 0));
+    ctx.save();
+    const g = ctx.createRadialGradient(0, 7 * s, 2, 0, 7 * s, 24 * s);
+    g.addColorStop(0, 'rgba(96, 165, 250, 0.55)');
+    g.addColorStop(0.65, 'rgba(37, 99, 235, 0.28)');
+    g.addColorStop(1, 'rgba(30, 64, 175, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 7 * s, 24 * s, 11.5 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(147, 197, 253, ' + pulse.toFixed(2) + ')';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 7 * s, 21 * s, 10 * s, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawHeroCrown(ctx, s, time) {
+    ctx.save();
+    const bob = Math.sin(time * 3) * 1.2;
+    ctx.translate(0, -50 * s + bob);
+    ctx.scale(s, s);
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-6, 3);
+    ctx.lineTo(-7, -3);
+    ctx.lineTo(-3, -0.5);
+    ctx.lineTo(0, -5);
+    ctx.lineTo(3, -0.5);
+    ctx.lineTo(7, -3);
+    ctx.lineTo(6, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawUnit(ctx, unit, tile, r, time, showUpgradeHint, upgradeCost, pass) {
     const s = Math.max(0.74, r / 30);
     const pop = unit.spawnAnim > 0 ? 1 + Math.sin(unit.spawnAnim * Math.PI) * 0.25 : 1;
@@ -2542,10 +3169,17 @@
         ctx.restore();
       }
 
+      if (unit.isHero) drawHeroGroundAura(ctx, unit, s, time);
+
       ctx.save();
-      const bScale = unit.isBoss ? (unit.bossScale || 1.45) : 1;
+      const bScale = unit.isBoss ? (unit.bossScale || 1.45) : (unit.isHero ? 1.38 * (unit.metamorphTimer > 0 ? 1.12 : 1) * (unit.avatarTimer > 0 ? 1.15 : 1) : 1);
       ctx.scale(s * pop * bScale, s * pop * bScale);
-      if (unit.isCitadel) {
+      if (unit.isAltar) {
+        drawAltarSprite(ctx, tile, unit, r, time, unit._renderState || null);
+      } else if (unit.isHero) {
+        drawHeroSprite(ctx, unit, time + unit.animOffset);
+        drawHeroCrown(ctx, 1, time);
+      } else if (unit.isCitadel) {
         window.HEX_UNIT_MODELS ? window.HEX_UNIT_MODELS.drawCitadel(ctx, unit, { time, team: unit.team, star: unit.star, atkAnim: unit.atkAnim }) : drawCitadelSprite(ctx, unit.raceId, unit.team, time, unit.star);
       } else {
         window.HEX_UNIT_MODELS ? window.HEX_UNIT_MODELS.drawUnit(ctx, unit, { time: time + unit.animOffset, team: unit.team, star: unit.star, atkAnim: unit.atkAnim }) : drawRaceUnitSprite(ctx, unit.sprite, unit.team, time + unit.animOffset, unit.atkAnim);
@@ -2742,6 +3376,17 @@
     }
 
     if (pass === 'model') {
+      ctx.restore();
+      return;
+    }
+
+    if (unit.isAltar) {
+      drawAltarBadges(ctx, unit, tile, r, time, unit._renderState || null);
+      ctx.restore();
+      return;
+    }
+    if (unit.isHero) {
+      drawHeroBadges(ctx, unit, r);
       ctx.restore();
       return;
     }
@@ -3218,6 +3863,51 @@
         ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.ellipse(v.x, v.y, rr * (0.5 + 0.5 * p), rr * 0.8 * (0.5 + 0.5 * p), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (v.kind === 'hero_levelup') {
+        // Golden Warcraft level-up light pillar
+        const hgt = 120 * (0.35 + 0.65 * Math.min(1, p * 2.2));
+        const w = 15 * (1 - p * 0.35);
+        const g = ctx.createLinearGradient(v.x, v.y - hgt, v.x, v.y + 6);
+        g.addColorStop(0, 'rgba(254, 249, 195, 0)');
+        g.addColorStop(0.45, 'rgba(253, 224, 71, ' + (alpha * 0.75).toFixed(2) + ')');
+        g.addColorStop(1, 'rgba(250, 204, 21, ' + Math.min(1, alpha + 0.2).toFixed(2) + ')');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(v.x - w * 0.55, v.y - hgt);
+        ctx.lineTo(v.x + w * 0.55, v.y - hgt);
+        ctx.lineTo(v.x + w, v.y + 4);
+        ctx.lineTo(v.x - w, v.y + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(254, 240, 138, ' + (alpha * 0.9).toFixed(2) + ')';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(v.x, v.y + 4, 24 * (0.4 + p * 0.9), 11 * (0.4 + p * 0.9), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (v.kind === 'hero_ring') {
+        const rr = (v.radius || 40) * (0.3 + 0.7 * p);
+        ctx.strokeStyle = v.color || 'rgba(147, 197, 253, 0.9)';
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(v.x, v.y, rr, rr * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (v.fill) {
+          ctx.fillStyle = v.fill;
+          ctx.fill();
+        }
+      } else if (v.kind === 'hero_beam') {
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = v.color || '#fde047';
+        ctx.lineWidth = v.width || 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(v.sx, v.sy);
+        ctx.lineTo(v.tx, v.ty);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = (v.width || 4) * 0.4;
         ctx.stroke();
       } else if (v.kind === 'boss_scourge') {
         const w = 18 * (1 - p * 0.3);
@@ -3969,6 +4659,7 @@
 
     for (const tile of state.sortedTiles) {
       if (tile.unit) {
+        if (tile.unit.isAltar) tile.unit._renderState = state;
         const upCost = state.getUnitUpgradeCost(tile.unit);
         const showUp = (tile.unit.isCitadel || canShowUpgrade) && state.gold >= upCost;
         drawUnit(ctx, tile.unit, tile, state.hexR, t, showUp, upCost, window.HEX_UNIT_MODELS ? 'model' : undefined);
@@ -4018,6 +4709,8 @@
   global.HEX_RENDERER = {
     ISO_Y,
     renderFrame,
+    drawHeroPortrait: drawHeroPortraitAny,
+    drawAltarFallback: drawFallbackAltar,
     drawRaceUnitSprite,
     drawCitadelSprite
   };

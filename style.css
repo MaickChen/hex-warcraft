@@ -1283,3 +1283,162 @@ button.stage-pill:active {
   color: #fff2a6;
   text-shadow: 0 0 14px rgba(250, 204, 21, 0.75), 0 3px 0 #713f12;
 }
+
+/* ===== v14 · 英雄祭坛 / 命运三轮 / 英雄大招按钮 ===== */
+.ult-portrait {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(147, 197, 253, 0.85);
+  background: radial-gradient(circle at 50% 35%, #1e3a8a 0%, #0b1224 100%);
+  box-shadow: 0 0 8px rgba(96, 165, 250, 0.55);
+  flex: 0 0 auto;
+}
+.ult-portrait.hidden { display: none; }
+
+.ult-btn.hero-mode-build,
+.ult-btn.hero-mode-rebuild,
+.ult-btn.hero-mode-spin,
+.ult-btn.hero-mode-cooldown,
+.ult-btn.hero-mode-hero {
+  cursor: pointer;
+}
+.ult-btn.hero-mode-build,
+.ult-btn.hero-mode-rebuild {
+  border-color: rgba(250, 204, 21, 0.75);
+}
+.ult-btn.hero-mode-spin {
+  border-color: rgba(244, 114, 182, 0.85);
+  box-shadow: 0 3px 0 #0a101d, 0 0 10px rgba(244, 114, 182, 0.35);
+}
+.ult-btn.hero-mode-cooldown {
+  border-color: rgba(148, 163, 184, 0.6);
+}
+.ult-btn.hero-mode-hero {
+  border-color: rgba(96, 165, 250, 0.8);
+}
+.ult-btn.hero-mode-hero .ult-name { color: #dbeafe; }
+.ult-btn.poor { filter: saturate(0.7) brightness(0.9); }
+.ult-btn:disabled { cursor: pointer; }
+
+.slot-overlay {
+  z-index: 60;
+  background: rgba(3, 7, 18, 0.72);
+  backdrop-filter: blur(3px);
+}
+.slot-machine {
+  position: relative;
+  width: min(340px, 92vw);
+  padding: 18px 16px 16px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #7f1d1d 0%, #450a0a 55%, #2a0606 100%);
+  border: 3px solid #facc15;
+  box-shadow: 0 0 0 3px #78350f, 0 18px 40px rgba(0, 0, 0, 0.6), inset 0 2px 0 rgba(255, 255, 255, 0.18);
+  text-align: center;
+  animation: slotPop 0.22s ease-out;
+}
+.slot-machine.jackpot {
+  animation: slotJackpot 0.5s ease-in-out infinite alternate;
+}
+@keyframes slotPop {
+  from { transform: scale(0.82); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes slotJackpot {
+  from { box-shadow: 0 0 0 3px #78350f, 0 0 18px rgba(250, 204, 21, 0.6); }
+  to { box-shadow: 0 0 0 3px #fde047, 0 0 42px rgba(253, 224, 71, 0.95); }
+}
+.slot-lights {
+  position: absolute;
+  inset: 6px;
+  border-radius: 16px;
+  pointer-events: none;
+  background-image: radial-gradient(circle, #fef08a 1.6px, transparent 2.2px);
+  background-size: 18px 18px;
+  opacity: 0.35;
+  animation: slotLights 0.45s steps(2) infinite;
+}
+@keyframes slotLights { to { opacity: 0.7; } }
+.slot-title {
+  position: relative;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #fde047;
+  text-shadow: 0 2px 0 #78350f, 0 0 12px rgba(250, 204, 21, 0.6);
+  margin-bottom: 12px;
+}
+.slot-reels {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #1c1917 0%, #292524 100%);
+  border: 2px solid #b45309;
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.7);
+}
+.slot-reel {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #d6d3d1 0%, #fafaf9 22%, #ffffff 50%, #fafaf9 78%, #d6d3d1 100%);
+  border: 2px solid #fcd34d;
+}
+.slot-strip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.slot-reel.spinning .slot-strip { filter: blur(1.2px); }
+.slot-reel.stopped { animation: reelStop 0.18s ease-out; }
+@keyframes reelStop {
+  0% { transform: translateY(-4px); }
+  60% { transform: translateY(2px); }
+  100% { transform: translateY(0); }
+}
+.slot-window-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 0;
+  border-top: 1.5px dashed rgba(220, 38, 38, 0.0);
+  pointer-events: none;
+}
+.slot-paytable {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+  margin-top: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fecaca;
+}
+.slot-paytable b { color: #fde047; }
+.slot-jackpot-rule { color: #fef08a; }
+.slot-result {
+  position: relative;
+  margin-top: 10px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.38);
+  font-size: 14px;
+  font-weight: 900;
+  color: #f8fafc;
+  line-height: 1.35;
+}
+.slot-result.jackpot {
+  color: #fde047;
+  font-size: 16px;
+  text-shadow: 0 0 10px rgba(250, 204, 21, 0.9);
+}
+.slot-result.pair { color: #bfdbfe; }

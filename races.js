@@ -5,7 +5,7 @@
     human: {
       id: 'human',
       name: '人族',
-      faction: '联盟 · 铁壁炮台流',
+      faction: '稳守防线 · 重炮压制',
       icon: '🛡️',
       accent: '#3b82f6',
       accentLight: '#93c5fd',
@@ -14,7 +14,7 @@
       synergyDesc: '远程与防御塔伤害 +20% / +35% / +55%，射程 +0.5 / +0.8 / +1.2 格',
       traitName: '圣光护盾',
       traitDesc: '箭塔与主城每 3 秒为自身及邻近友军套上金色圣光护盾并微量回血',
-      priceTag: '高价精锐 (30~250金)',
+      priceTag: '精锐高费 · 30~250金',
       boxCurve: [30, 55, 85, 120, 160, 205, 250],
       ultimate: {
         id: 'blizzard',
@@ -78,7 +78,7 @@
     orc: {
       id: 'orc',
       name: '兽族',
-      faction: '部落 · 狂暴冲锋流',
+      faction: '狂暴突进 · 近战冲锋',
       icon: '🪓',
       accent: '#ef4444',
       accentLight: '#fca5a5',
@@ -87,7 +87,7 @@
       synergyDesc: '全军攻速 +20% / +35% / +50%，对防御塔与主城额外 +40% 伤害',
       traitName: '半血嗜血',
       traitDesc: '兽族战斗单位血量低于 55% 触发红光狂暴：攻速 +70%、攻击附带 25% 吸血',
-      priceTag: '快攻中低价 (25~200金)',
+      priceTag: '快攻中费 · 25~200金',
       boxCurve: [25, 42, 65, 92, 125, 160, 200],
       ultimate: {
         id: 'bloodlust',
@@ -152,7 +152,7 @@
     nightelf: {
       id: 'nightelf',
       name: '暗夜精灵',
-      faction: '自然 · 灵动弹幕流',
+      faction: '身法灵动 · 箭雨齐射',
       icon: '🌙',
       accent: '#a855f7',
       accentLight: '#d8b4fe',
@@ -161,7 +161,7 @@
       synergyDesc: '全军攻击弹射 1 / 2 / 3 个邻近敌人，并获得 14% / 22% / 30% 闪避',
       traitName: '古树拔根',
       traitDesc: '连守护古树防御塔都会自己拔根往前走！弓手与女猎手高频多段月刃弹射 + 高闪避',
-      priceTag: '均衡中价 (28~225金)',
+      priceTag: '均衡中费 · 28~225金',
       boxCurve: [28, 48, 72, 105, 140, 180, 225],
       ultimate: {
         id: 'starfall',
@@ -225,7 +225,7 @@
     undead: {
       id: 'undead',
       name: '不死族',
-      faction: '亡灵 · 腐地尸海流',
+      faction: '腐地蔓延 · 亡灵尸海',
       icon: '💀',
       accent: '#10b981',
       accentLight: '#6ee7b7',
@@ -234,7 +234,7 @@
       synergyDesc: '击杀或阵亡时 35% / 55% / 75% 概率在附近腐地免费召唤骷髅战士',
       traitName: '暗紫腐地',
       traitDesc: '占领地块染成暗紫腐地（亡灵站在上面持续回血），绞肉车留下 3.5 秒绿毒瘟疫池',
-      priceTag: '廉价尸海 (20~185金)',
+      priceTag: '尸海低费 · 20~185金',
       boxCurve: [20, 35, 55, 80, 110, 145, 185],
       ultimate: {
         id: 'army_of_dead',
@@ -316,6 +316,96 @@
     sprite: 'ud_skeleton'
   };
 
+  // v14 · 四大种族 12 位经典英雄（每位 1 个自动小技能 + 1 个手动大招）
+  const HEROES = {
+    human_archmage: {
+      id: 'human_archmage', raceId: 'human', name: '大法师', icon: '🧙', attack: 'ranged',
+      hp: 760, dmg: 64, range: 4.4, cd: 1.05, moveCd: 1.25, proj: 'arcane', color: '#60a5fa',
+      auto: { id: 'water_elemental', name: '召唤水元素', icon: '💧', cd: 11, desc: '召唤远程水元素协助作战（最多 2 个）' },
+      ult: { id: 'blizzard', name: '暴风雪', icon: '❄️', color: '#38bdf8', desc: '敌军密集区 3.5 秒冰雨，范围伤害并减速 50%' }
+    },
+    human_mk: {
+      id: 'human_mk', raceId: 'human', name: '山丘之王', icon: '🔨', attack: 'melee',
+      hp: 1080, dmg: 82, range: 1.3, cd: 1.0, moveCd: 1.2, proj: 'hammer_melee', color: '#f59e0b',
+      auto: { id: 'storm_bolt', name: '风暴之锤', icon: '🔨', cd: 7, desc: '掷出风暴之锤，眩晕目标 1.8 秒并造成爆发伤害' },
+      ult: { id: 'avatar', name: '天神下凡', icon: '⚡', color: '#facc15', desc: '7 秒化身巨人：减伤 40%、免疫眩晕，普攻附带范围雷霆震击' }
+    },
+    human_paladin: {
+      id: 'human_paladin', raceId: 'human', name: '圣骑士', icon: '⚜️', attack: 'melee',
+      hp: 1020, dmg: 74, range: 1.3, cd: 0.98, moveCd: 1.2, proj: 'holy_slash', color: '#fde047',
+      auto: { id: 'holy_light', name: '圣光术', icon: '✨', cd: 6.5, desc: '治疗附近血量最低的友军；附近没有伤员时重击敌军' },
+      ult: { id: 'divine_shield', name: '圣光护体', icon: '🛡️', color: '#fde047', desc: '英雄与附近友军 4.5 秒金色无敌护盾并回复生命' }
+    },
+    orc_blademaster: {
+      id: 'orc_blademaster', raceId: 'orc', name: '剑圣', icon: '🗡️', attack: 'melee',
+      hp: 900, dmg: 88, range: 1.3, cd: 0.86, moveCd: 1.0, proj: 'katana', color: '#fb923c',
+      auto: { id: 'critical_strike', name: '致命一击', icon: '💥', cd: 5.5, desc: '短距突进并斩出 2.2 倍暴击' },
+      ult: { id: 'bladestorm', name: '剑刃风暴', icon: '🌀', color: '#f97316', desc: '3.5 秒旋风斩：魔法免疫，持续切割周围敌军' }
+    },
+    orc_tc: {
+      id: 'orc_tc', raceId: 'orc', name: '牛头人酋长', icon: '🐂', attack: 'melee',
+      hp: 1180, dmg: 86, range: 1.3, cd: 1.05, moveCd: 1.25, proj: 'totem_slam', color: '#ef4444',
+      auto: { id: 'war_stomp', name: '战争践踏', icon: '💢', cd: 7.5, desc: '践踏地面，震晕周围敌军 1.3 秒' },
+      ult: { id: 'blood_shockwave', name: '嗜血冲击波', icon: '🔥', color: '#ef4444', desc: '全军嗜血狂暴，并向前方轰出贯穿冲击波' }
+    },
+    orc_farseer: {
+      id: 'orc_farseer', raceId: 'orc', name: '先知', icon: '🐺', attack: 'ranged',
+      hp: 780, dmg: 62, range: 4.3, cd: 1.05, moveCd: 1.25, proj: 'lightning', color: '#38bdf8',
+      auto: { id: 'chain_lightning', name: '闪电链', icon: '⚡', cd: 6.5, desc: '闪电链弹射最多 4 个敌军' },
+      ult: { id: 'spirit_wolves', name: '幽灵狼群', icon: '🐺', color: '#a5b4fc', desc: '召唤 3 头迅捷的幽灵狼' }
+    },
+    ne_dh: {
+      id: 'ne_dh', raceId: 'nightelf', name: '恶魔猎手', icon: '😈', attack: 'melee',
+      hp: 980, dmg: 80, range: 1.3, cd: 0.9, moveCd: 1.05, proj: 'glaive_melee', color: '#a855f7',
+      auto: { id: 'immolation', name: '献祭灼烧', icon: '🔥', cd: 1.0, desc: '周身邪能持续灼烧敌军，并获得 25% 闪避' },
+      ult: { id: 'metamorphosis', name: '恶魔变身', icon: '👿', color: '#c084fc', desc: '8 秒化为远程混沌恶魔：生命上限大涨，攻击范围邪能溅射' }
+    },
+    ne_potm: {
+      id: 'ne_potm', raceId: 'nightelf', name: '月之女祭司', icon: '🌙', attack: 'ranged',
+      hp: 800, dmg: 66, range: 4.6, cd: 0.95, moveCd: 1.2, proj: 'moonarrow', color: '#e879f9',
+      auto: { id: 'trueshot_aura', name: '强击光环', icon: '🎯', cd: 7, desc: '周围友军远程伤害 +20%，并向敌军射出一轮齐射' },
+      ult: { id: 'starfall', name: '群星坠落', icon: '🌠', color: '#e879f9', desc: '星光轰击全图最多 7 个敌军' }
+    },
+    ne_kotg: {
+      id: 'ne_kotg', raceId: 'nightelf', name: '丛林守护者', icon: '🦌', attack: 'ranged',
+      hp: 840, dmg: 60, range: 4.2, cd: 1.05, moveCd: 1.25, proj: 'nature', color: '#4ade80',
+      auto: { id: 'entangle', name: '纠缠根须', icon: '🌿', cd: 8, desc: '缠绕最多 2 个敌军 2.2 秒并持续掉血' },
+      ult: { id: 'tranquility', name: '宁静之雨', icon: '🌧️', color: '#4ade80', desc: '5 秒宁静之雨，持续治疗全体友军' }
+    },
+    ud_dk: {
+      id: 'ud_dk', raceId: 'undead', name: '死亡骑士', icon: '💀', attack: 'melee',
+      hp: 1040, dmg: 80, range: 1.3, cd: 0.98, moveCd: 1.2, proj: 'runeblade', color: '#818cf8',
+      auto: { id: 'death_coil', name: '死亡缠绕', icon: '💚', cd: 6.5, desc: '治疗受伤友军；没有伤员时轰击敌军' },
+      ult: { id: 'army_of_dead', name: '亡者大军', icon: '☠️', color: '#a855f7', desc: '召唤 5 名强化亡灵，并治疗全体友军' }
+    },
+    ud_lich: {
+      id: 'ud_lich', raceId: 'undead', name: '巫妖', icon: '🧊', attack: 'ranged',
+      hp: 760, dmg: 64, range: 4.4, cd: 1.05, moveCd: 1.25, proj: 'frostbolt', color: '#67e8f9',
+      auto: { id: 'frost_armor', name: '霜冻护甲', icon: '🧊', cd: 8, desc: '为最肉的友军套上减伤冰甲，攻击它的敌人会被减速' },
+      ult: { id: 'death_and_decay', name: '死亡凋零', icon: '🟣', color: '#a855f7', desc: '在敌军最密集处铺 4 秒紫池，按最大生命百分比掉血' }
+    },
+    ud_dreadlord: {
+      id: 'ud_dreadlord', raceId: 'undead', name: '恐惧魔王', icon: '🦇', attack: 'melee',
+      hp: 1060, dmg: 78, range: 1.3, cd: 1.0, moveCd: 1.2, proj: 'claw', color: '#c084fc',
+      auto: { id: 'carrion_swarm', name: '腐臭蜂群', icon: '🦇', cd: 7, desc: '向前方锥形区域放出蝙蝠群，造成伤害并吸血' },
+      ult: { id: 'infernal', name: '地狱火陨石', icon: '☄️', color: '#f97316', desc: '陨石砸落范围眩晕，并召唤一只厚血地狱火' }
+    }
+  };
+
+  const HERO_POOLS = {
+    human: ['human_archmage', 'human_mk', 'human_paladin'],
+    orc: ['orc_blademaster', 'orc_tc', 'orc_farseer'],
+    nightelf: ['ne_dh', 'ne_potm', 'ne_kotg'],
+    undead: ['ud_dk', 'ud_lich', 'ud_dreadlord']
+  };
+
+  const ALTARS = {
+    human: { name: '国王祭坛', icon: '🏛️' },
+    orc: { name: '风暴祭坛', icon: '🏛️' },
+    nightelf: { name: '长者祭坛', icon: '🏛️' },
+    undead: { name: '黑暗祭坛', icon: '🏛️' }
+  };
+
   const RACE_ORDER = ['human', 'orc', 'nightelf', 'undead'];
 
   function pickEnemyRace(playerRaceId, matchNum) {
@@ -327,6 +417,9 @@
     RACES,
     RACE_ORDER,
     SKELETON_UNIT,
+    HEROES,
+    HERO_POOLS,
+    ALTARS,
     pickEnemyRace
   };
 })(window);
