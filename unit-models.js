@@ -986,6 +986,289 @@
       crystal(0, veteran ? -23 : -19, elite ? 1.19 : .81, elite ? ice : mint);
     }
 
+
+    // ---- Star tier upgrade (non-citadel units only): ★2 veteran / ★3 elite ----
+    // Drawn in model space; the whole unit (base + body) is scaled about the feet in draw().
+    const starCat = {
+      human_footman: 'melee', orc_grunt: 'melee', orc_raider: 'melee', ne_treant: 'melee',
+      ud_ghoul: 'melee', ud_abom: 'melee', ud_skeleton: 'melee',
+      human_rifleman: 'ranged', human_gryphon: 'ranged', orc_headhunter: 'ranged',
+      ne_archer: 'ranged', ne_huntress: 'ranged', ud_fiend: 'ranged',
+      human_tower: 'tower', orc_totem: 'tower', ne_ancient: 'tower', ud_ziggurat: 'tower',
+      human_mortar: 'siege', orc_catapult: 'siege', ne_glaive: 'siege', ud_meatwagon: 'siege',
+      human_mine: 'mine', orc_mine: 'mine', ne_mine: 'mine', ud_mine: 'mine'
+    };
+    // Anchor points in model coordinates: head top, weapon, shoulders.
+    const starAnchor = {
+      human_footman: { head: [0, -22.5], weapon: [9.5, -19], sh: [[7.5, -9.5], [-7.5, -8.5]] },
+      orc_grunt: { head: [-2, -19.5], weapon: [-4, -23], sh: [[7, -12], [-11, -10.5]] },
+      orc_raider: { head: [-2, -22], weapon: [8, -23], sh: [[-7.5, -13]] },
+      ne_treant: { head: [0, -21.5], weapon: [13, -6], sh: [[-12, -3], [12, -6]] },
+      ud_ghoul: { head: [3, -14], weapon: [17, -4], sh: [[-6, -7]] },
+      ud_abom: { head: [1, -20.5], weapon: [15, -19], sh: [[-11.5, -11]] },
+      ud_skeleton: { head: [0, -18.5], weapon: [12, -17], sh: [[-5.5, -8]] },
+      human_rifleman: { head: [-6, -19.5], weapon: [21, -3.5], sh: [[-12, -6]] },
+      human_gryphon: { head: [-2, -26], weapon: [4, -28], sh: [[-5, -14]] },
+      orc_headhunter: { head: [-3, -29.5], weapon: [24, -9], sh: [[-7, -12]] },
+      ne_archer: { head: [-3, -20], weapon: [14, -6], sh: [[-7, -7]] },
+      ne_huntress: { head: [-3, -20.5], weapon: [10, -13], sh: [[-6, -8]] },
+      ud_fiend: { head: [8, -9.5], weapon: [-5, -12], sh: [[-12, -6]] },
+      human_tower: { head: [0, -35], belt: -9 },
+      orc_totem: { head: [0, -26], belt: -8 },
+      ne_ancient: { head: [-3, -33], belt: -6 },
+      ud_ziggurat: { head: [0, -28], belt: -1 },
+      human_mortar: { head: [-13, -4], weapon: [12, -13], rear: [-15, -3] },
+      orc_catapult: { head: [14, -2], weapon: [-15, -13], rear: [-15, -4] },
+      ne_glaive: { head: [15, -4], weapon: [2, -11], rear: [-16, -6] },
+      ud_meatwagon: { head: [15, -4], weapon: [10, -17], rear: [-16, -4] },
+      human_mine: { head: [-6, -17], ore: [-8, -1] },
+      orc_mine: { head: [-5, -20], ore: [-10, 2] },
+      ne_mine: { head: [0, -19], ore: [-1, 2] },
+      ud_mine: { head: [-6, -16], ore: [-6, 1] }
+    };
+    const SILVER = '#eef6ff', SILVER_EDGE = '#5d7396', PALE_GOLD = '#ffe9a0';
+
+    function starDiamond(x, y, s, fill, edge = ink) {
+      at(x, y, s, 0, () => {
+        path('M0 -2.6 L1.9 0 0 2.6 -1.9 0Z', fill, .7, edge);
+        tint('M0 -1.5 L.8 -.2 0 .4 -.8 -.2Z', white);
+      });
+    }
+    function starSpark(x, y, s, color = white) {
+      at(x, y, s, .18 * pulse, () => {
+        tint('M0 -1.7 L.42 -.42 1.7 0 .42 .42 0 1.7 -.42 .42 -1.7 0 -.42 -.42Z', color);
+      });
+    }
+    function starGlow(x, y, r, color, a = 1) {
+      oval(x, y, r, r, color + '22');
+      oval(x, y, r * .68, r * .68, color + '3c');
+      oval(x, y, r * .36, r * .36, color + (a > .8 ? '80' : '66'));
+    }
+    // Small upright feather with ink outline, rooted at (x, y).
+    // Upright plume rooted at (x, y): silver with gold quill for ★2, gold for ★3 accents.
+    function starFeather(x, y, s, color, tilt = -.25) {
+      at(x, y, s, tilt, () => {
+        path('M0 0 C-3.4 -3.2 -3.6 -9 0 -13.5 C3.6 -9 3.4 -3.2 0 0Z', color, 1.05);
+        path('M-1.1 0 L-1.1 2.2 1.1 2.2 1.1 0Z', brass, .6);
+        line('M0 -1 L0 -12', color === SILVER ? '#8fa6c4' : '#fff6c8', .75);
+        line('M-.2 -4.2 L-2 -6 M.2 -7 L2 -8.8', '#ffffffb8', .6);
+      });
+    }
+
+    // Gold-edged team war banner on a pole, rooted at (x, y).
+    // Gold-edged team war banner on a pole, rooted at (x, y); cloth flies to the back (left).
+    function starBanner(x, y, s, tilt = 0) {
+      at(x, y, s, tilt, () => {
+        line('M0 1 L0 -21', ink, 2.6);
+        line('M0 1 L0 -21', '#c98a3a', 1.3);
+        path('M-1.7 -21 L0 -24.2 1.7 -21 0 -19.4Z', brass, .7);
+        at(0, -20.4, 1, .09 * pulse, () => {
+          path('M.4 0 C-4 -3 -9 1.6 -16 -.6 L-12.6 3.8 -15 8.4 Q-9.4 9.6 -6.4 7.2 Q-3.4 5.8 .4 7.2Z', brass, 1.15);
+          path('M-.6 1 C-4.2 -1.3 -8.2 1.8 -13.6 .6 L-11.2 3.7 -12.9 7 Q-8.6 7.9 -6.2 6.1 Q-3.6 5 -.6 6Z', cloth, .55);
+          line('M-1.6 1.8 Q-4.4 .7 -8.2 2.2', light, .9);
+          path('M-6.5 3.2 L-5 4.6 -6.5 6 -8 4.6Z', PALE_GOLD, .45);
+        });
+      });
+    }
+
+    function starCrown(x, y, s) {
+      at(x, y, s, 0, () => {
+        path('M-6.2 1.4 L-6.8 -4.6 -3.2 -1.8 0 -7.4 3.2 -1.8 6.8 -4.6 6.2 1.4Z', brass, 1.15);
+        tint('M-4.6 -.2 L-4.8 -3 -2.6 -1.2 0 -5.2 2.6 -1.2 4.8 -3 4.6 -.2Z', '#fff4b4');
+        path('M-6.4 1.2 L6.4 1.2 6 3.2 -6 3.2Z', gold, .8);
+        gem(0, 1.9, .62, magic);
+        oval(-6.6, -4.8, .9, .9, PALE_GOLD, .5);
+        oval(6.6, -4.8, .9, .9, PALE_GOLD, .5);
+        oval(0, -7.6, .95, .95, PALE_GOLD, .5);
+      });
+    }
+    function starShoulderRim(x, y, s, strong) {
+      at(x, y, s, 0, () => {
+        line('M-6.2 -1.2 Q-5.6 -6.2 0 -6.4 Q5.4 -6.2 6.2 -1.4', '#2c3a55', strong ? 3.1 : 2.9);
+        line('M-6.2 -1.2 Q-5.6 -6.2 0 -6.4 Q5.4 -6.2 6.2 -1.4', strong ? '#ffd24a' : SILVER, strong ? 1.9 : 1.7);
+        line('M-4.6 -3.4 Q-2.6 -5.4 .6 -5.3', white, .7);
+      });
+    }
+
+    function starBase(big) {
+      if (big || rank < 2) return;
+      const y = 7.2;
+      if (rank === 2) {
+        // Clearly visible silver + pale-gold double veteran ring with side diamonds.
+        oval(0, y, 18.8, 6.6, '#dfeeff30');
+        oval(0, y, 18.8, 6.6, null, 2.3, '#3d4d6b');
+        oval(0, y, 18.8, 6.6, null, 1.6, '#f4f9ff');
+        oval(0, y, 16.8, 5.7, null, 1.5, '#ffe08a');
+        for (const sx of [-1, 1]) starDiamond(sx * 18.8, y, 1.25, '#f4f9ff', '#2c3a55');
+        for (const sx of [-1, 1]) starDiamond(sx * 9.6, y + 5.75, .8, PALE_GOLD, '#7a4a10');
+      } else {
+        const beat = .5 + .5 * pulse;
+        // Translucent gold diffusion band (stacked translucent ellipses, no shadowBlur).
+        oval(0, y, 22.6 + beat * .8, 8.4 + beat * .35, '#ffc83a22');
+        oval(0, y, 20.8, 7.6, '#ffd24a36');
+        oval(0, y, 19.4, 6.9, '#ffe27a44');
+        // Bright gold outer ring with dark rim and pale inner line.
+        oval(0, y, 19.6, 7.0, null, 3.4 + beat * .7, '#6b3a06');
+        oval(0, y, 19.6, 7.0, null, 2.3 + beat * .6, '#ffc21f');
+        oval(0, y, 19.6, 7.0, null, .8, '#fff7cc');
+        oval(0, y, 17.2, 5.9, null, 1.2, '#ffe58a');
+        for (let i = 0; i < 4; i++) {
+          const th = time * 1.05 + i * tau / 4 + .4;
+          const tw = 1.05 + .32 * (.5 + .5 * sin(time * 5.2 + i * 1.7));
+          starDiamond(20.4 * cos(th), y + 7.3 * sin(th), tw, '#ffd02a', '#6b3a06');
+        }
+      }
+    }
+
+    function starBack(id) {
+      if (rank < 2) return;
+      const cat = starCat[id], a = starAnchor[id];
+      if (!a) return;
+      if (cat === 'melee' && rank === 2) {
+        // Veteran back pennant: small silver-edged team flag behind the shoulder.
+        const px = id === 'orc_raider' ? -10 : id === 'ud_ghoul' ? -12 : -9;
+        at(px, id === 'orc_raider' ? -6 : -2, .62, -.18, () => {
+          line('M0 1 L0 -17', ink, 2.4); line('M0 1 L0 -17', '#b9c8dc', 1.2);
+          path('M.3 -16.5 C-3 -18 -7 -15 -12 -16.5 L-9.5 -13.5 -11.5 -10.5 Q-6.5 -9.5 -4.5 -11.5 Q-2 -12.5 .3 -11.5Z', SILVER, 1);
+          path('M-.4 -15.6 C-3 -16.6 -6.4 -14.4 -10.2 -15.4 L-8.6 -13.4 -9.8 -11.6 Q-6 -11 -4.4 -12.4 Q-2.4 -13.2 -.4 -12.6Z', cloth, .5);
+        });
+      }
+      if (cat === 'melee' && elite) {
+        const bx = id === 'orc_raider' ? -8 : id === 'ud_ghoul' ? -8.5 : id === 'ud_abom' ? -9.5 : -7.5;
+        const by = id === 'orc_raider' ? -5 : id === 'ne_treant' ? -3 : 0;
+        starBanner(bx, by, 1.02, -.04);
+        starBanner(bx - 3.2, by + 1.2, .84, -.14);
+      }
+      if (cat === 'ranged' && rank === 2) {
+        const gx = id === 'human_gryphon' ? -6 : -8;
+        starFeather(gx, id === 'ud_fiend' ? -8 : -6, .7, SILVER, -2.2);
+      }
+      if (cat === 'ranged' && elite) {
+        // Energy cape glow behind the body.
+        const gx = id === 'human_gryphon' ? -6 : id === 'ud_fiend' ? -6 : -8;
+        const gy = id === 'human_gryphon' ? -12 : id === 'ud_fiend' ? -6 : -7;
+        starGlow(gx, gy, 11 + pulse, '#ffd24a', .7);
+        oval(gx, gy, 8.5, 7, '#ffe58a30');
+      }
+      if (cat === 'siege' && elite) {
+        starBanner(a.rear[0] + 4.5, a.rear[1], .9, -.05);
+      }
+    }
+
+    function starFront(id) {
+      if (rank < 2) return;
+      const cat = starCat[id], a = starAnchor[id];
+      if (!a) return;
+      const [hx, hy] = a.head;
+      if (cat === 'melee' || cat === 'ranged') {
+        for (const [sx, sy] of a.sh || []) starShoulderRim(sx, sy, cat === 'melee' ? 1.15 : .95, elite);
+        const [wx, wy] = a.weapon;
+        if (rank === 2) {
+          // Veteran: pale gold weapon shimmer + small silver feather / crest.
+          starGlow(wx, wy, 5.2, '#ffe9a0', .6);
+          starSpark(wx, wy, 1.9 + .3 * pulse, '#fff8d8');
+          if (id === 'ud_fiend') { starDiamond(hx, hy - 1.5, 1.15, SILVER, '#3d4d6b'); starFeather(-9, -12, .8, SILVER, -.35); }
+          else if (id === 'orc_headhunter') starFeather(hx - 5, hy + 5, .95, SILVER, -.75);
+          else if (id === 'ud_ghoul') starFeather(-4, -13.5, .95, SILVER, -.45);
+          else starFeather(hx - 3.4, hy + 1.2, 1.0, SILVER, -.3);
+        } else {
+          // Elite: strong charged weapon orb + star glints, gold crest on the head.
+          const col = magic;
+          starGlow(wx, wy, 7.5 + 1.2 * pulse, col, 1);
+          oval(wx, wy, 2.6, 2.6, col + 'aa');
+          oval(wx, wy, 1.4, 1.4, white);
+          starSpark(wx + 3.2, wy - 3.2, 1.5 + .3 * pulse, '#fffbe4');
+          starSpark(wx - 3.4, wy + 2.6, 1.05, PALE_GOLD);
+          if (id === 'ud_fiend') {
+            starCrown(hx - 1, hy - 1.5, .78);
+            starGlow(-5, -9, 8 + pulse, mint, 1);
+          } else if (id === 'orc_headhunter') {
+            starCrown(hx + 1, hy + 1.5, .8);
+          } else if (id === 'human_gryphon') {
+            starCrown(hx, hy - 1, .86);
+          } else {
+            starCrown(hx, hy - .5, .9);
+          }
+        }
+      } else if (cat === 'tower') {
+        const by = a.belt;
+        if (rank === 2) {
+          // Silver rune belt across the tower body + small twin pennants / crystal glints.
+          line('M-9 ' + (by - 1.2) + ' L0 ' + (by + 2.2) + ' L9 ' + (by - 1.2), SILVER, 1.7);
+          line('M-9 ' + (by + .6) + ' L0 ' + (by + 4) + ' L9 ' + (by + .6), PALE_GOLD, 1.05);
+          for (const sx of [-1, 0, 1]) starDiamond(sx * 5.5, by + (sx ? .2 : 3.1), .62, SILVER, '#3d4d6b');
+          if (id === 'human_tower') { starFeather(-7, -26, .85, SILVER, -.35); starFeather(7, -26, .85, SILVER, .35); }
+          else if (id === 'orc_totem') { starFeather(-11, -19, .9, SILVER, -.6); starFeather(11, -19, .9, SILVER, .6); }
+          else if (id === 'ne_ancient') { starFeather(-12, -19, .9, SILVER, -.55); starFeather(9, -20, .9, SILVER, .5); }
+          else { starFeather(-10, -8, .85, SILVER, -.5); starFeather(10, -8, .85, SILVER, .5); }
+        } else {
+          const beat = .5 + .5 * pulse;
+          // Pulsing rune band.
+          line('M-10 ' + (by - 1.2) + ' L0 ' + (by + 2.4) + ' L10 ' + (by - 1.2), '#ffc21f', 2.2 + beat * .6);
+          line('M-10 ' + (by - 1.2) + ' L0 ' + (by + 2.4) + ' L10 ' + (by - 1.2), '#fff7cc', .8);
+          for (const sx of [-1, 0, 1]) starDiamond(sx * 6, by + (sx ? .2 : 3.3), .72 + .12 * beat, '#ffd02a', '#7a3e08');
+          // Floating high-energy core above the top with a golden crown beneath it.
+          const fy = hy + (id === 'human_tower' || id === 'ne_ancient' ? 1.5 : -1) + pulse * .6;
+          starCrown(hx, hy + 3.2, 1.0);
+          starGlow(hx, fy, 8 + beat * 1.5, magic, 1);
+          at(hx, fy, 1, .3 * pulse, () => {
+            path('M0 -4.4 L3.2 0 0 4.4 -3.2 0Z', magic, .9);
+            tint('M0 -3 L1.8 0 0 0 -1.8 0Z', white);
+          });
+          starSpark(hx + 5.5, fy - 2.5, 1.3 + .3 * beat, white);
+          starSpark(hx - 5.5, fy + 2, 1.1, PALE_GOLD);
+        }
+      } else if (cat === 'siege') {
+        const [wx, wy] = a.weapon;
+        if (rank === 2) {
+          // Gold rivet rim on the chassis + preheat glow at the muzzle / payload.
+          line('M-14 1 L-2 4.2 14 .4', PALE_GOLD, 1.35);
+          for (const [rx, ry] of [[-12, 1.6], [-6, 3.4], [1, 3.8], [8, 2.6], [13, .8]]) oval(rx, ry, .85, .85, PALE_GOLD, .5, '#7a4a10');
+          starGlow(wx, wy, 4.6, '#ffe9a0', .6);
+          starSpark(wx, wy, 1.3 + .25 * pulse, '#fff8d8');
+        } else {
+          const beat = .5 + .5 * pulse;
+          // Golden armoured front shield.
+          const [fx, fy] = a.head;
+          at(fx, fy, 1, 0, () => {
+            path('M-5 -5 L5 -5.6 5.4 2.6 0 6.4 -5.4 2.2Z', brass, 1.2);
+            path('M-3.4 -3.4 L3.4 -3.8 3.6 1.8 0 4.4 -3.6 1.6Z', cloth, .7);
+            gem(0, -.2, .8, magic);
+          });
+          // Strong energy overflow at muzzle / payload.
+          starGlow(wx, wy, 8.5 + beat * 1.6, id === 'ud_meatwagon' ? mint : '#ffb02a', 1);
+          oval(wx, wy, 2.8, 2.8, '#fff1b0aa');
+          starSpark(wx + 3.6, wy - 3.4, 1.6 + .3 * beat, white);
+          starSpark(wx - 3.8, wy - 2.2, 1.1, PALE_GOLD);
+          for (const [rx, ry] of [[-12, 1.6], [-6, 3.4], [1, 3.8], [8, 2.6], [13, .8]]) oval(rx, ry, .95, .95, '#ffd02a', .55, '#7a4a10');
+        }
+      } else if (cat === 'mine') {
+        const [ox, oy] = a.ore;
+        if (rank === 2) {
+          ore(ox - 5.5, oy + 2.2, .95);
+          ore(ox + 5.2, oy + 2.6, .88);
+          starFeather(hx - 3, hy + 1, .8, SILVER, -.4);
+          starSpark(ox - 7, oy - 5, 1.5 + .3 * pulse, SILVER);
+          starSpark(ox + 6.5, oy - 3.5, 1.25 + .25 * pulse, PALE_GOLD);
+          starSpark(hx, hy - 2, 1.2, SILVER);
+        } else {
+          const beat = .5 + .5 * pulse;
+          starGlow(ox, oy + 1, 11 + beat * 1.5, '#ffc83a', 1);
+          ore(ox - 7, oy + 2.4, 1.02);
+          ore(ox + 6.4, oy + 2.8, .96);
+          ore(ox, oy - 1.5, 1.2);
+          starCrown(hx, hy - 1, .9);
+          for (let i = 0; i < 4; i++) {
+            const k = (time * .55 + i * .25) % 1;
+            const px = ox - 6 + i * 4.2 + sin(time * 2 + i) * 1.2;
+            const py = oy - 2 - k * 15;
+            oval(px, py, 1.25 * (1 - k * .5), 1.25 * (1 - k * .5), i % 2 ? '#fff4b4' : '#ffd02a', .45, '#8a4b10');
+          }
+          starSpark(ox + 8, oy - 6, 1.5 + .3 * beat, white);
+        }
+      }
+    }
+
     function base(big, flying) {
       const r = big ? 23 : 15, y = big ? 7 : 7.2, h = big ? 7.8 : 4.9;
       oval(0, y + 1, r - 1, h, '#17112653');
@@ -1077,11 +1360,19 @@
         c.lineCap = c.lineJoin = 'round';
         c.translate(Number(o.x ?? u.x) || 0, Number(o.y ?? u.y) || 0);
         c.scale(left ? -sc : sc, sc);
+        if (!big && rank >= 2) {
+          // Star tier body scale about the ground point (0, 7.2) so shadow and base stay planted.
+          const starScale = rank === 3 ? 1.16 : 1.08;
+          c.translate(0, 7.2); c.scale(starScale, starScale); c.translate(0, -7.2);
+        }
         base(big, flying);
+        starBase(big);
         c.translate(lunge * 2.1, bob - (u.moveProgress < 1 ? 0 : 1.9 * Math.abs(stride)) + lunge * .7);
         c.rotate(stride * .086 + lunge * .099);
         if (!anchored) c.scale(1, 1 - Math.max(-2, Math.min(2, bob)) * .014);
+        if (!big) starBack(id);
         body(id, enemy);
+        if (!big) starFront(id);
       } finally { c.restore(); }
     };
   }

@@ -3474,6 +3474,7 @@
         const transform = ctx.getTransform ? ctx.getTransform() : null;
         if (transform && transform.d > 0) by = Math.max(by, 6 - transform.f / transform.d);
       }
+      if (!unit.isCitadel && unit.star === 3) by -= 4;
       const ratio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
       drawRoundRect(ctx, -bw / 2, by, bw, bh, 3);
       ctx.fillStyle = 'rgba(10, 15, 28, 0.78)';

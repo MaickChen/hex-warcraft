@@ -5020,10 +5020,10 @@
       mode = 'hero';
       portrait = h.heroId;
       icon = def ? def.ult.icon : '✨';
-      name = h.name + ' ' + h.heroLevel + '级 · ' + (def ? def.ult.name : '大招');
+      name = def ? def.ult.name : '大招';
       pct = Math.min(100, Math.floor(state.ultEnergy));
       ready = pct >= 100 && state.phase === 'playing';
-      sub = '怒气 ' + pct + '%';
+      sub = h.name + ' ' + h.heroLevel + '级 · ' + (pct >= 100 ? '满怒' : pct + '%');
       const col = def ? def.ult.color : '#60a5fa';
       fillBg = ready ? 'linear-gradient(90deg, ' + col + ' 0%, #fde047 100%)' : 'linear-gradient(90deg, ' + col + '66 0%, ' + col + 'aa 100%)';
     } else if (st === 'foundation' || st === 'ruin' || st === 'none') {
