@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>艾泽拉斯·六边战</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚔️</text></svg>" />
-  <link rel="stylesheet" href="style.css?v=20261231v12" />
+  <link rel="stylesheet" href="style.css?v=20261231v13" />
 </head>
 <body>
   <div id="app">
@@ -16,7 +16,7 @@
         <button id="btn-info" class="icon-btn" title="种族与羁绊" aria-label="羁绊">📖</button>
         <button id="btn-sound" class="icon-btn" title="音效开关" aria-label="音效">🔊</button>
         <div class="hud-top-right">
-          <div id="stage-pill" class="stage-pill stage-1">第 1 关 · 试炼</div>
+          <button id="stage-pill" class="stage-pill stage-1" title="查看并选择 10 关战役">第 1/10 关 · 艾尔文前哨 ▾</button>
           <div id="streak-pill" class="streak-pill hidden">🏆 x<span id="streak-num">0</span></div>
         </div>
       </div>
@@ -65,6 +65,29 @@
     <!-- Main Canvas Stage -->
     <main id="stage-wrap">
       <canvas id="game-canvas"></canvas>
+
+      <!-- Boss HP Bar (visible only while a Boss is alive) -->
+      <div id="boss-hud-bar" class="boss-hud-bar hidden" aria-live="polite">
+        <div class="boss-hud-top">
+          <span class="boss-hud-title"><span class="boss-crown">👑</span><span id="boss-hud-name">巫妖王 · 阿尔萨斯</span></span>
+          <span id="boss-hud-phase" class="boss-phase-badge">P1</span>
+          <span id="boss-hud-hp-text" class="boss-hp-text">4200 / 4200</span>
+        </div>
+        <div class="boss-hp-track">
+          <div id="boss-hud-hp-fill" class="boss-hp-fill" style="width:100%"></div>
+        </div>
+        <div id="boss-hud-skill" class="boss-skill-warn hidden">⚠️ 冰霜新星蓄力中...</div>
+      </div>
+
+      <!-- 2-Second Opening Stage Banner -->
+      <div id="stage-banner" class="stage-banner hidden">
+        <div class="stage-banner-head">
+          <span id="stage-banner-title">第 1 / 10 关 · 艾尔文前哨</span>
+          <span id="stage-banner-boss" class="stage-banner-boss hidden">👑 BOSS 关</span>
+        </div>
+        <div id="stage-banner-brief" class="stage-banner-brief">常规对称开局，稳步铺兵掌控三路！</div>
+      </div>
+
       <button id="btn-reset-view" class="reset-view-btn" title="复位全图视角" aria-label="全图">🗺️ 全图</button>
       <div id="toast-layer"></div>
     </main>
@@ -108,16 +131,28 @@
         <div class="title-banner">
           <div class="title-crown">👑</div>
           <h1>艾泽拉斯·六边战</h1>
-          <p class="subtitle">点蓝格抽兵产金 · 自动推线染蓝全盘</p>
+          <p class="subtitle">10 关魔兽战役 · 4 大技能 Boss · 决战冰冠王座</p>
         </div>
 
         <div class="streak-banner" id="start-streak-banner">
-          <strong id="start-stage-val">第 1 关 · 试炼</strong> · 当前连胜 <strong id="start-streak-val">0</strong> 局
+          <strong id="start-stage-val">第 1/10 关 · 艾尔文前哨</strong> · 连胜 <strong id="start-streak-val">0</strong> 局
         </div>
 
         <div class="race-grid" id="race-grid"></div>
 
         <button id="btn-start-game" class="primary-cta">开始征战</button>
+      </div>
+    </div>
+
+    <!-- 10-Stage Campaign Selector Modal -->
+    <div id="stage-modal" class="overlay hidden">
+      <div class="modal-card stage-card">
+        <div class="modal-header">
+          <h2>⚔️ 艾泽拉斯战役 · 10 关</h2>
+          <button id="btn-close-stage" class="close-btn" aria-label="关闭">✕</button>
+        </div>
+        <div class="stage-modal-sub" id="stage-modal-sub">已解锁 1 / 10 关 · 点击任意已解锁关卡立即挑战</div>
+        <div id="stage-list" class="stage-list"></div>
       </div>
     </div>
 
@@ -141,6 +176,7 @@
         <div class="modal-actions">
           <button id="btn-resume" class="primary-cta">继续战斗</button>
           <button id="btn-restart" class="secondary-cta">重新开局</button>
+          <button id="btn-pause-stages" class="secondary-cta">选择关卡</button>
           <button id="btn-pause-race" class="secondary-cta">更换种族</button>
         </div>
       </div>
@@ -149,25 +185,26 @@
     <!-- Victory / Defeat Overlay -->
     <div id="result-modal" class="overlay result-overlay hidden">
       <canvas id="fx-canvas"></canvas>
-      <div class="modal-card result-card">
+      <div class="modal-card result-card" id="result-card">
         <div class="victory-crest" id="result-crest">
           <div class="crest-crown">👑</div>
-          <div class="crest-shield">🛡️</div>
+          <div class="crest-shield" id="result-shield">🛡️</div>
         </div>
         <h2 id="result-title" class="result-title">大获全胜！</h2>
         <div id="result-streak" class="result-streak">连胜 x1</div>
         <div id="result-stats" class="result-stats"></div>
         <div class="modal-actions">
-          <button id="btn-next-match" class="primary-cta">下一局（连胜+1）</button>
+          <button id="btn-next-match" class="primary-cta">挑战下一关</button>
+          <button id="btn-result-stages" class="secondary-cta">查看 10 关战役</button>
           <button id="btn-result-race" class="secondary-cta">换个种族</button>
         </div>
       </div>
     </div>
   </div>
 
-  <script src="races.js?v=20261231v12"></script>
-  <script src="unit-models.js?v=20261231v12"></script>
-  <script src="renderer.js?v=20261231v12"></script>
-  <script src="game.js?v=20261231v12"></script>
+  <script src="races.js?v=20261231v13"></script>
+  <script src="unit-models.js?v=20261231v13"></script>
+  <script src="renderer.js?v=20261231v13"></script>
+  <script src="game.js?v=20261231v13"></script>
 </body>
 </html>

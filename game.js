@@ -39,151 +39,359 @@
   );
   const MAP_ROWS = NORTH.concat(SOUTH);
 
-  // Progressive Difficulty Curve (Stage 1 -> Stage 5+)
-  function getStageConfig(stageNum) {
-    const stage = Math.max(1, Math.floor(stageNum || 1));
-    if (stage === 1) {
-      return {
-        stage: 1,
-        tierName: '试炼',
-        tierClass: 'stage-1',
-        hpMult: 0.90,
-        dmgMult: 0.84,
-        citadelHpMult: 1.28,
-        startGold: 75,
-        passiveIncome: 11,
-        mineMult: 0.85,
-        targetMines: 2,
-        maxUnits: 11,
-        thinkInterval: 1.95,
-        openingDelay: 4.5,
-        extraRedFlip: 0,
-        maxStar: 2,
-        upgradeAfter: 7,
-        upgradeChance: 0.20,
-        wave1Count: 2,
-        wave2Count: 0,
-        costDiscount: 1.0,
-        killBounty: 12,
-        smartPool: false,
-        starters: 3,
-        startWithMine: false
-      };
-    }
-    if (stage === 2) {
-      return {
-        stage: 2,
-        tierName: '激战',
-        tierClass: 'stage-2',
-        hpMult: 0.96,
-        dmgMult: 0.90,
-        citadelHpMult: 1.40,
-        startGold: 90,
-        passiveIncome: 13,
-        mineMult: 0.92,
-        targetMines: 2,
-        maxUnits: 12,
-        thinkInterval: 1.80,
-        openingDelay: 4.5,
-        extraRedFlip: 1,
-        maxStar: 2,
-        upgradeAfter: 6,
-        upgradeChance: 0.26,
-        wave1Count: 2,
-        wave2Count: 2,
-        costDiscount: 0.97,
-        killBounty: 15,
-        smartPool: true,
-        starters: 3,
-        startWithMine: false
-      };
-    }
-    if (stage === 3) {
-      return {
-        stage: 3,
-        tierName: '强敌',
-        tierClass: 'stage-3',
-        hpMult: 1.03,
-        dmgMult: 0.95,
-        citadelHpMult: 1.54,
-        startGold: 100,
-        passiveIncome: 15,
-        mineMult: 0.98,
-        targetMines: 2,
-        maxUnits: 13,
-        thinkInterval: 1.62,
-        openingDelay: 4.2,
-        extraRedFlip: 1,
-        maxStar: 2,
-        upgradeAfter: 6,
-        upgradeChance: 0.32,
-        wave1Count: 3,
-        wave2Count: 2,
-        costDiscount: 0.94,
-        killBounty: 18,
-        smartPool: true,
-        starters: 4,
-        startWithMine: true
-      };
-    }
-    if (stage === 4) {
-      return {
-        stage: 4,
-        tierName: '精英',
-        tierClass: 'stage-4',
-        hpMult: 1.24,
-        dmgMult: 1.14,
-        citadelHpMult: 1.76,
-        startGold: 130,
-        passiveIncome: 19,
-        mineMult: 1.12,
-        targetMines: 3,
-        maxUnits: 15,
-        thinkInterval: 1.28,
-        openingDelay: 3.5,
-        extraRedFlip: 2,
-        maxStar: 3,
-        upgradeAfter: 5,
-        upgradeChance: 0.42,
-        wave1Count: 3,
-        wave2Count: 3,
-        costDiscount: 0.89,
-        killBounty: 24,
-        smartPool: true,
-        starters: 5,
-        startWithMine: true
-      };
-    }
-    const extra = stage - 5;
-    return {
-      stage,
-      tierName: '地狱',
+  // 10-Stage Warcraft Campaign with 10 Distinct Openings & 4 Skilled Bosses
+  const MAX_STAGE = 10;
+  const CAMPAIGN_STAGES = [
+    {
+      stage: 1,
+      name: '艾尔文前哨',
+      tierName: '热身',
+      starsLabel: '★☆☆☆☆',
+      tierClass: 'stage-1',
+      enemyRace: 'orc',
+      brief: '常规三路对称开局，稳步抽兵采金、熟悉人口与升星节奏！',
+      hpMult: 0.90, dmgMult: 0.84, citadelHpMult: 1.25, enemyCitadelStar: 1,
+      startGold: 75, passiveIncome: 11, mineMult: 0.85, targetMines: 2,
+      maxUnits: 11, thinkInterval: 1.95, openingDelay: 4.5, extraRedFlip: 0,
+      maxStar: 2, upgradeAfter: 7, upgradeChance: 0.18,
+      wave1Count: 2, wave2Count: 0, costDiscount: 1.0, killBounty: 12,
+      smartPool: false, chestGold: 25,
+      extraEnemyTiles: [],
+      openingUnits: [
+        { pos: [8, 3], id: 'orc_grunt', star: 1 },
+        { pos: [8, 1], id: 'orc_headhunter', star: 1 },
+        { pos: [12, 4], id: 'orc_grunt', star: 1 }
+      ],
+      boss: null
+    },
+    {
+      stage: 2,
+      name: '中路封锁线',
+      tierName: '入门',
+      starsLabel: '★★☆☆☆',
+      tierClass: 'stage-2',
+      enemyRace: 'human',
+      brief: '敌方已占领中路桥头并架设双圣光箭塔，建议从上下两路包抄拆塔！',
+      hpMult: 0.95, dmgMult: 0.89, citadelHpMult: 1.38, enemyCitadelStar: 1,
+      startGold: 90, passiveIncome: 13, mineMult: 0.90, targetMines: 2,
+      maxUnits: 12, thinkInterval: 1.80, openingDelay: 4.2, extraRedFlip: 1,
+      maxStar: 2, upgradeAfter: 6, upgradeChance: 0.24,
+      wave1Count: 2, wave2Count: 1, costDiscount: 0.97, killBounty: 14,
+      smartPool: true, chestGold: 25,
+      extraEnemyTiles: [
+        [7, 4], [8, 4], [6, 5], [7, 5], [8, 5], [6, 6], [7, 6], [8, 6], [6, 7], [7, 7]
+      ],
+      openingUnits: [
+        { pos: [6, 6], id: 'human_tower', star: 1 },
+        { pos: [8, 6], id: 'human_tower', star: 1 },
+        { pos: [6, 7], id: 'human_footman', star: 1 },
+        { pos: [7, 7], id: 'human_footman', star: 1 },
+        { pos: [7, 5], id: 'human_rifleman', star: 1 }
+      ],
+      boss: null
+    },
+    {
+      stage: 3,
+      name: '战歌先锋营',
+      tierName: '小 Boss',
+      starsLabel: '★★★☆☆',
+      tierClass: 'stage-3',
+      enemyRace: 'orc',
+      brief: '敌方狼骑重兵压制上下两翼、中路放空；Boss「地狱咆哮酋长」亲自督战！',
+      hpMult: 1.00, dmgMult: 0.94, citadelHpMult: 1.48, enemyCitadelStar: 1,
+      startGold: 100, passiveIncome: 14, mineMult: 0.95, targetMines: 2,
+      maxUnits: 13, thinkInterval: 1.65, openingDelay: 4.0, extraRedFlip: 1,
+      maxStar: 2, upgradeAfter: 6, upgradeChance: 0.28,
+      wave1Count: 2, wave2Count: 2, costDiscount: 0.95, killBounty: 16,
+      smartPool: true, chestGold: 25,
+      extraEnemyTiles: [
+        [7, 1], [6, 1], [5, 1], [6, 2], [5, 2],
+        [11, 5], [12, 5], [11, 6], [12, 6], [11, 7], [12, 7]
+      ],
+      openingUnits: [
+        { pos: [12, 1], id: 'orc_mine', star: 1 },
+        { pos: [6, 1], id: 'orc_raider', star: 1 },
+        { pos: [7, 1], id: 'orc_headhunter', star: 1 },
+        { pos: [6, 2], id: 'orc_grunt', star: 1 },
+        { pos: [11, 6], id: 'orc_raider', star: 1 },
+        { pos: [12, 5], id: 'orc_grunt', star: 1 },
+        { pos: [12, 6], id: 'orc_headhunter', star: 1 }
+      ],
+      boss: {
+        bossId: 'grom',
+        name: '地狱咆哮酋长',
+        sprite: 'orc_grunt',
+        raceId: 'orc',
+        pos: [8, 3],
+        hp: 1680,
+        dmg: 96,
+        range: 1.25,
+        cd: 1.15,
+        moveCd: 1.32,
+        scale: 1.45,
+        proj: 'axe_cleave'
+      }
+    },
+    {
+      stage: 4,
+      name: '黄金峡谷',
+      tierName: '节奏战',
+      starsLabel: '★★★☆☆',
+      tierClass: 'stage-3',
+      enemyRace: 'nightelf',
+      brief: '上下路拐角刷新 60 金双倍巨额宝箱！敌方暗夜游侠已抢占边路，速争经济！',
+      hpMult: 1.06, dmgMult: 1.00, citadelHpMult: 1.56, enemyCitadelStar: 1,
+      startGold: 110, passiveIncome: 15, mineMult: 1.0, targetMines: 2,
+      maxUnits: 14, thinkInterval: 1.52, openingDelay: 3.8, extraRedFlip: 1,
+      maxStar: 2, upgradeAfter: 5, upgradeChance: 0.34,
+      wave1Count: 3, wave2Count: 2, costDiscount: 0.92, killBounty: 18,
+      smartPool: true, chestGold: 60,
+      extraEnemyTiles: [
+        [7, 0], [6, 0], [5, 0], [7, 1], [6, 1], [5, 1], [4, 1], [4, 2],
+        [11, 5], [12, 5], [10, 6], [11, 6], [12, 6], [10, 7], [11, 7], [12, 7], [10, 8]
+      ],
+      openingUnits: [
+        { pos: [12, 1], id: 'ne_mine', star: 1 },
+        { pos: [5, 1], id: 'ne_archer', star: 1 },
+        { pos: [4, 2], id: 'ne_huntress', star: 1 },
+        { pos: [6, 1], id: 'ne_treant', star: 1 },
+        { pos: [11, 7], id: 'ne_huntress', star: 1 },
+        { pos: [12, 6], id: 'ne_archer', star: 1 },
+        { pos: [11, 6], id: 'ne_treant', star: 1 }
+      ],
+      boss: null
+    },
+    {
+      stage: 5,
+      name: '瘟疫走廊',
+      tierName: '攻坚',
+      starsLabel: '★★★☆☆',
+      tierClass: 'stage-4',
+      enemyRace: 'undead',
+      brief: '敌方中路起手双通灵塔与绞肉车毒阵，善用远程集火与大招撕开防线！',
+      hpMult: 1.12, dmgMult: 1.06, citadelHpMult: 1.66, enemyCitadelStar: 1,
+      startGold: 120, passiveIncome: 16, mineMult: 1.05, targetMines: 3,
+      maxUnits: 15, thinkInterval: 1.42, openingDelay: 3.6, extraRedFlip: 2,
+      maxStar: 3, upgradeAfter: 5, upgradeChance: 0.36,
+      wave1Count: 3, wave2Count: 2, costDiscount: 0.90, killBounty: 20,
+      smartPool: true, chestGold: 25,
+      extraEnemyTiles: [
+        [7, 4], [8, 4], [6, 5], [7, 5], [8, 5], [6, 6], [7, 6], [8, 6],
+        [6, 7], [7, 7], [8, 7], [6, 8], [7, 8]
+      ],
+      openingUnits: [
+        { pos: [12, 1], id: 'ud_mine', star: 1 },
+        { pos: [6, 6], id: 'ud_ziggurat', star: 1 },
+        { pos: [8, 6], id: 'ud_ziggurat', star: 1 },
+        { pos: [7, 5], id: 'ud_meatwagon', star: 1 },
+        { pos: [6, 8], id: 'ud_ghoul', star: 1 },
+        { pos: [7, 8], id: 'ud_ghoul', star: 1 },
+        { pos: [7, 7], id: 'ud_fiend', star: 1 }
+      ],
+      boss: null
+    },
+    {
+      stage: 6,
+      name: '灰谷古树林',
+      tierName: '中期 Boss',
+      starsLabel: '★★★★☆',
+      tierClass: 'stage-4',
+      enemyRace: 'nightelf',
+      brief: '敌方主城 ★2 远古之树起步，双守护古树前压；Boss「远古树王」擅长缠绕与群疗！',
+      hpMult: 1.18, dmgMult: 1.10, citadelHpMult: 1.55, enemyCitadelStar: 2,
+      startGold: 135, passiveIncome: 18, mineMult: 1.10, targetMines: 3,
+      maxUnits: 16, thinkInterval: 1.32, openingDelay: 3.4, extraRedFlip: 2,
+      maxStar: 3, upgradeAfter: 5, upgradeChance: 0.40,
+      wave1Count: 3, wave2Count: 3, costDiscount: 0.88, killBounty: 22,
+      smartPool: true, chestGold: 25,
+      extraEnemyTiles: [
+        [7, 4], [8, 4], [6, 5], [7, 5], [8, 5], [7, 1], [6, 1], [11, 5], [12, 5]
+      ],
+      openingUnits: [
+        { pos: [12, 1], id: 'ne_mine', star: 1 },
+        { pos: [6, 5], id: 'ne_ancient', star: 1 },
+        { pos: [8, 5], id: 'ne_ancient', star: 1 },
+        { pos: [7, 1], id: 'ne_archer', star: 2 },
+        { pos: [12, 5], id: 'ne_huntress', star: 2 },
+        { pos: [7, 4], id: 'ne_treant', star: 1 }
+      ],
+      boss: {
+        bossId: 'treant_king',
+        name: '远古树王',
+        sprite: 'ne_ancient',
+        raceId: 'nightelf',
+        pos: [7, 5],
+        hp: 2380,
+        dmg: 108,
+        range: 2.35,
+        cd: 1.34,
+        moveCd: 1.65,
+        scale: 1.45,
+        proj: 'arcaneboulder'
+      }
+    },
+    {
+      stage: 7,
+      name: '铁炉堡炮阵',
+      tierName: '强敌',
+      starsLabel: '★★★★☆',
+      tierClass: 'stage-4',
+      enemyRace: 'human',
+      brief: '敌方后排起手双迫击炮 + 双圣光塔重火力网，★2 步兵护卫，需升星硬抗推进！',
+      hpMult: 1.24, dmgMult: 1.15, citadelHpMult: 1.65, enemyCitadelStar: 2,
+      startGold: 145, passiveIncome: 19, mineMult: 1.15, targetMines: 3,
+      maxUnits: 17, thinkInterval: 1.22, openingDelay: 3.2, extraRedFlip: 2,
+      maxStar: 3, upgradeAfter: 4, upgradeChance: 0.44,
+      wave1Count: 3, wave2Count: 3, costDiscount: 0.86, killBounty: 24,
+      smartPool: true, chestGold: 25,
+      extraEnemyTiles: [
+        [7, 4], [8, 4], [6, 5], [7, 5], [8, 5], [6, 6], [7, 6], [8, 6],
+        [7, 1], [6, 1], [11, 5], [12, 5]
+      ],
+      openingUnits: [
+        { pos: [12, 1], id: 'human_mine', star: 1 },
+        { pos: [7, 4], id: 'human_mortar', star: 1 },
+        { pos: [8, 4], id: 'human_mortar', star: 1 },
+        { pos: [6, 5], id: 'human_tower', star: 1 },
+        { pos: [8, 5], id: 'human_tower', star: 1 },
+        { pos: [6, 6], id: 'human_footman', star: 2 },
+        { pos: [8, 6], id: 'human_footman', star: 2 },
+        { pos: [7, 5], id: 'human_rifleman', star: 2 }
+      ],
+      boss: null
+    },
+    {
+      stage: 8,
+      name: '圣光远征军',
+      tierName: '精英 Boss',
+      starsLabel: '★★★★☆',
       tierClass: 'stage-5',
-      hpMult: +(1.30 + extra * 0.10).toFixed(2),
-      dmgMult: +(1.18 + extra * 0.09).toFixed(2),
-      citadelHpMult: +(1.95 + extra * 0.20).toFixed(2),
-      startGold: 155 + extra * 25,
-      passiveIncome: 23 + extra * 4,
-      mineMult: +(1.22 + extra * 0.08).toFixed(2),
-      targetMines: 3,
-      maxUnits: Math.min(20, 17 + extra),
-      thinkInterval: Math.max(0.75, +(1.05 - extra * 0.06).toFixed(2)),
-      openingDelay: 3.0,
-      extraRedFlip: 2,
-      maxStar: 3,
-      upgradeAfter: 4,
-      upgradeChance: 0.48,
-      wave1Count: 4,
-      wave2Count: 4,
-      costDiscount: 0.85,
-      killBounty: 28 + extra * 3,
-      smartPool: true,
-      starters: 5,
-      startWithMine: true
-    };
+      enemyRace: 'human',
+      brief: '敌方三路 ★2 精锐先头部队全线压进，Boss「圣光大领主」携圣盾与圣锤降临！',
+      hpMult: 1.30, dmgMult: 1.20, citadelHpMult: 1.75, enemyCitadelStar: 2,
+      startGold: 160, passiveIncome: 21, mineMult: 1.20, targetMines: 3,
+      maxUnits: 18, thinkInterval: 1.12, openingDelay: 3.0, extraRedFlip: 2,
+      maxStar: 3, upgradeAfter: 4, upgradeChance: 0.48,
+      wave1Count: 4, wave2Count: 3, costDiscount: 0.84, killBounty: 26,
+      smartPool: true, chestGold: 25,
+      extraEnemyTiles: [
+        [7, 1], [6, 1], [5, 1], [6, 2],
+        [7, 4], [8, 4], [6, 5], [7, 5], [8, 5], [6, 6], [7, 6],
+        [11, 5], [12, 5], [11, 6], [12, 6], [11, 7]
+      ],
+      openingUnits: [
+        { pos: [12, 1], id: 'human_mine', star: 2 },
+        { pos: [6, 1], id: 'human_footman', star: 2 },
+        { pos: [7, 1], id: 'human_rifleman', star: 2 },
+        { pos: [6, 6], id: 'human_footman', star: 2 },
+        { pos: [7, 5], id: 'human_gryphon', star: 2 },
+        { pos: [11, 6], id: 'human_footman', star: 2 },
+        { pos: [12, 5], id: 'human_rifleman', star: 2 }
+      ],
+      boss: {
+        bossId: 'paladin_lord',
+        name: '圣光大领主',
+        sprite: 'human_footman',
+        raceId: 'human',
+        pos: [7, 6],
+        hp: 2820,
+        dmg: 124,
+        range: 1.45,
+        cd: 1.12,
+        moveCd: 1.32,
+        scale: 1.45,
+        proj: 'shield_slash'
+      }
+    },
+    {
+      stage: 9,
+      name: '部落总攻',
+      tierName: '极难',
+      starsLabel: '★★★★★',
+      tierClass: 'stage-5',
+      enemyRace: 'orc',
+      brief: '敌方已占领全图 35% 领地，★2 主城携三路重兵压境！终战前的逆风地狱试炼！',
+      hpMult: 1.38, dmgMult: 1.26, citadelHpMult: 1.90, enemyCitadelStar: 2,
+      startGold: 185, passiveIncome: 24, mineMult: 1.25, targetMines: 3,
+      maxUnits: 20, thinkInterval: 0.98, openingDelay: 2.6, extraRedFlip: 3,
+      maxStar: 3, upgradeAfter: 4, upgradeChance: 0.54,
+      wave1Count: 4, wave2Count: 4, costDiscount: 0.80, killBounty: 28,
+      smartPool: true, chestGold: 25,
+      extraEnemyTiles: [
+        [8, 0], [7, 0], [6, 0], [5, 0], [4, 0],
+        [7, 1], [6, 1], [5, 1], [4, 1], [3, 1],
+        [6, 2], [5, 2], [4, 2], [3, 2], [2, 2], [2, 3], [3, 3],
+        [7, 4], [8, 4], [6, 5], [7, 5], [8, 5], [6, 6], [7, 6], [8, 6],
+        [6, 7], [7, 7], [8, 7], [5, 8], [6, 8], [7, 8], [5, 9], [6, 9],
+        [11, 5], [12, 5], [10, 6], [11, 6], [12, 6], [10, 7], [11, 7], [12, 7],
+        [10, 8], [11, 8], [12, 8], [10, 9], [11, 9], [12, 9], [11, 10], [12, 10]
+      ],
+      openingUnits: [
+        { pos: [12, 1], id: 'orc_mine', star: 2 },
+        { pos: [4, 2], id: 'orc_grunt', star: 2 },
+        { pos: [3, 3], id: 'orc_raider', star: 2 },
+        { pos: [5, 1], id: 'orc_headhunter', star: 2 },
+        { pos: [6, 8], id: 'orc_grunt', star: 2 },
+        { pos: [7, 6], id: 'orc_totem', star: 2 },
+        { pos: [7, 5], id: 'orc_catapult', star: 2 },
+        { pos: [11, 9], id: 'orc_grunt', star: 2 },
+        { pos: [10, 8], id: 'orc_raider', star: 2 },
+        { pos: [12, 7], id: 'orc_headhunter', star: 2 }
+      ],
+      boss: null
+    },
+    {
+      stage: 10,
+      name: '冰冠王座',
+      tierName: '终极压轴',
+      starsLabel: '★★★★★+',
+      tierClass: 'stage-boss',
+      enemyRace: 'undead',
+      brief: '终极 Boss「巫妖王 · 阿尔萨斯」坐镇 ★3 黑色城堡！双阶段冰霜与天灾技能，倾尽全力决战！',
+      hpMult: 1.48, dmgMult: 1.34, citadelHpMult: 1.95, enemyCitadelStar: 3,
+      startGold: 220, passiveIncome: 28, mineMult: 1.32, targetMines: 3,
+      maxUnits: 24, thinkInterval: 0.85, openingDelay: 2.2, extraRedFlip: 3,
+      maxStar: 3, upgradeAfter: 3, upgradeChance: 0.62,
+      wave1Count: 5, wave2Count: 5, costDiscount: 0.76, killBounty: 32,
+      smartPool: true, chestGold: 25,
+      extraEnemyTiles: [
+        [7, 4], [8, 4], [6, 5], [7, 5], [8, 5], [6, 6], [7, 6], [8, 6],
+        [6, 7], [7, 7], [8, 7],
+        [7, 1], [6, 1], [5, 1],
+        [11, 5], [12, 5], [11, 6], [12, 6]
+      ],
+      openingUnits: [
+        { pos: [12, 1], id: 'ud_mine', star: 2 },
+        { pos: [9, 2], id: 'ud_ziggurat', star: 2 },
+        { pos: [10, 3], id: 'ud_ziggurat', star: 2 },
+        { pos: [6, 7], id: 'ud_abom', star: 2 },
+        { pos: [6, 6], id: 'ud_fiend', star: 2 },
+        { pos: [8, 6], id: 'ud_fiend', star: 2 },
+        { pos: [6, 1], id: 'ud_ghoul', star: 2 },
+        { pos: [11, 6], id: 'ud_ghoul', star: 2 }
+      ],
+      boss: {
+        bossId: 'lich_king',
+        name: '巫妖王 · 阿尔萨斯',
+        sprite: 'ud_skeleton',
+        raceId: 'undead',
+        pos: [7, 6],
+        hp: 4250,
+        dmg: 148,
+        range: 2.05,
+        cd: 1.08,
+        moveCd: 1.42,
+        scale: 1.55,
+        proj: 'frost_ray'
+      }
+    }
+  ];
+
+  function getStageConfig(stageNum) {
+    const idx = Math.max(1, Math.min(MAX_STAGE, Math.floor(stageNum || 1))) - 1;
+    return CAMPAIGN_STAGES[idx];
   }
 
-  // Web Audio lightweight synthesizer
   const SFX = {
     ctx: null,
     muted: false,
@@ -246,15 +454,24 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const data = JSON.parse(raw);
+        const ws = Number(data.winStreak) || 0;
+        const stage = Math.max(1, Math.min(MAX_STAGE, Number(data.stage) || (ws + 1) || 1));
+        const maxUnlockedStage = Math.max(stage, Math.min(MAX_STAGE, Number(data.maxUnlockedStage) || stage));
+        const clearedStages = Array.isArray(data.clearedStages)
+          ? data.clearedStages.map(Number).filter((n) => n >= 1 && n <= MAX_STAGE)
+          : [];
         return {
-          winStreak: Number(data.winStreak) || 0,
+          winStreak: ws,
           matchesPlayed: Number(data.matchesPlayed) || 0,
           raceId: RACES[data.raceId] ? data.raceId : 'human',
-          muted: !!data.muted
+          muted: !!data.muted,
+          stage,
+          maxUnlockedStage,
+          clearedStages
         };
       }
     } catch (e) {}
-    return { winStreak: 0, matchesPlayed: 0, raceId: 'human', muted: false };
+    return { winStreak: 0, matchesPlayed: 0, raceId: 'human', muted: false, stage: 1, maxUnlockedStage: 1, clearedStages: [] };
   }
 
   function writeSave(save) {
@@ -314,6 +531,10 @@
     blizzardZones: [],
     starfallBeams: [],
     plaguePools: [],
+    bossTelegraphs: [],
+    stageBannerTimer: 0,
+    bossKilled: false,
+    stageModalReturnPhase: null,
     ultEnergy: 0,
     ultReadyHold: 0,
     ultCasts: 0,
@@ -475,7 +696,25 @@
     resultStreak: document.getElementById('result-streak'),
     resultStats: document.getElementById('result-stats'),
     btnNextMatch: document.getElementById('btn-next-match'),
-    btnResultRace: document.getElementById('btn-result-race')
+    btnResultRace: document.getElementById('btn-result-race'),
+    btnResultStages: document.getElementById('btn-result-stages'),
+    btnPauseStages: document.getElementById('btn-pause-stages'),
+    resultCard: document.getElementById('result-card'),
+    resultShield: document.getElementById('result-shield'),
+    bossHudBar: document.getElementById('boss-hud-bar'),
+    bossHudName: document.getElementById('boss-hud-name'),
+    bossHudPhase: document.getElementById('boss-hud-phase'),
+    bossHudHpText: document.getElementById('boss-hud-hp-text'),
+    bossHudHpFill: document.getElementById('boss-hud-hp-fill'),
+    bossHudSkill: document.getElementById('boss-hud-skill'),
+    stageBanner: document.getElementById('stage-banner'),
+    stageBannerTitle: document.getElementById('stage-banner-title'),
+    stageBannerBoss: document.getElementById('stage-banner-boss'),
+    stageBannerBrief: document.getElementById('stage-banner-brief'),
+    stageModal: document.getElementById('stage-modal'),
+    stageModalSub: document.getElementById('stage-modal-sub'),
+    stageList: document.getElementById('stage-list'),
+    btnCloseStage: document.getElementById('btn-close-stage')
   };
 
   const ctx = dom.canvas.getContext('2d');
@@ -545,6 +784,7 @@
         star = u.star || 1;
         continue;
       }
+      if (u.isBoss) continue;
       pop++;
       if (u.id === 'ud_skeleton') skeletons++;
     }
@@ -632,6 +872,13 @@
       hitFlash: 0,
       slowTimer: 0,
       ensnareTimer: 0,
+      stunTimer: 0,
+      freezeTimer: 0,
+      rootTimer: 0,
+      rootTickTimer: 0,
+      bossShieldTimer: 0,
+      bossBloodlustTimer: 0,
+      bossFrostArmor: false,
       poisonTimer: 0,
       poisonTickTimer: 0,
       poisonDmg: 0,
@@ -671,6 +918,323 @@
       u.dmg = Math.round(u.dmg * dmgM);
     }
     return u;
+  }
+
+  function createBossUnit(bossCfg) {
+    const u = createUnitFromDef({
+      id: 'boss_' + bossCfg.bossId,
+      name: bossCfg.name,
+      kind: 'melee',
+      tier: 3,
+      hp: bossCfg.hp,
+      dmg: bossCfg.dmg,
+      range: bossCfg.range,
+      cd: bossCfg.cd,
+      canMove: true,
+      moveCd: bossCfg.moveCd,
+      proj: bossCfg.proj || 'axe_cleave',
+      sprite: bossCfg.sprite
+    }, 'enemy', bossCfg.raceId, false);
+    u.star = 3;
+    u.isBoss = true;
+    u.bossId = bossCfg.bossId;
+    u.bossName = bossCfg.name;
+    u.bossScale = bossCfg.scale || 1.45;
+    u.bossPhase = 1;
+    u.bossEnraged = false;
+    u.bossSkillCd1 = bossCfg.bossId === 'lich_king' ? 4.0 : 4.5;
+    u.bossSkillCd2 = bossCfg.bossId === 'treant_king' ? 9.5 : (bossCfg.bossId === 'paladin_lord' ? 6.0 : 7.0);
+    u.bossCasting = null;
+    u.bossShieldTimer = 0;
+    u.bossBloodlustTimer = 0;
+    u.bossFrostArmor = false;
+    return u;
+  }
+
+  function findActiveBossTile() {
+    for (const t of state.tiles) {
+      if (t.unit && t.unit.isBoss && t.unit.hp > 0) return t;
+    }
+    return null;
+  }
+
+  function showStageBanner(cfg) {
+    if (!dom.stageBanner || !cfg) return;
+    dom.stageBannerTitle.textContent = '第 ' + cfg.stage + ' / ' + MAX_STAGE + ' 关 · ' + cfg.name;
+    dom.stageBannerBrief.textContent = cfg.brief || '';
+    if (dom.stageBannerBoss) {
+      dom.stageBannerBoss.classList.toggle('hidden', !cfg.boss);
+      if (cfg.boss) dom.stageBannerBoss.textContent = '👑 BOSS · ' + cfg.boss.name;
+    }
+    dom.stageBanner.classList.toggle('boss-banner', !!cfg.boss);
+    dom.stageBanner.classList.remove('hidden', 'fading');
+    state.stageBannerTimer = 2.6;
+  }
+
+  function spawnBossTelegraph(cfg) {
+    state.bossTelegraphs.push({
+      id: state.nextUid++,
+      kind: cfg.kind,
+      x: cfg.x,
+      y: cfg.y,
+      tile: cfg.tile,
+      radiusHex: cfg.radiusHex || 2,
+      radiusPx: (cfg.radiusHex || 2) * state.hexR * 1.48,
+      color: cfg.color || '#ef4444',
+      label: cfg.label || '',
+      timer: cfg.duration || 1.2,
+      maxTimer: cfg.duration || 1.2,
+      bossUid: cfg.bossUid || 0,
+      onResolve: cfg.onResolve
+    });
+  }
+
+  function findDensestPlayerCluster(fallbackTile, radiusHex) {
+    const pTiles = state.tiles.filter((t) => t.unit && t.unit.team === 'player' && !t.unit.isCitadel);
+    if (!pTiles.length) {
+      const pCit = tileAtColRow(P_CIT[0], P_CIT[1]);
+      return (pCit && pCit.unit) ? pCit : fallbackTile;
+    }
+    let best = pTiles[0];
+    let bestScore = -1;
+    for (const cand of pTiles) {
+      let score = 0;
+      for (const other of pTiles) {
+        if (hexDist(cand, other) <= radiusHex) score++;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = cand;
+      }
+    }
+    return best;
+  }
+
+  function triggerLichKingPhase2(bossTile, boss) {
+    if (!boss || boss.bossPhase >= 2) return;
+    boss.bossPhase = 2;
+    boss.bossEnraged = true;
+    boss.bossFrostArmor = true;
+    state.shake = Math.max(state.shake, 1.0);
+    spawnBurst(bossTile.x, bossTile.y - 10, '#38bdf8', 26, 98, true);
+    spawnVfx({ kind: 'boss_frost_nova', x: bossTile.x, y: bossTile.y, radius: state.hexR * 3.0, life: 0.55, maxLife: 0.55 });
+    showToast('👑 巫妖王进入 P2 · 天灾降临！冰霜护甲激活！', true);
+    addFloatingText(bossTile.x, bossTile.y - 36, '❄️ P2 天灾降临!', '#67e8f9', 15);
+
+    // Spawn 6 empowered Undead raiders across Top, Mid, and Bot lanes on valid walkable empty hexes
+    const laneAnchors = [
+      { lane: 'top', id: 'ud_ghoul', preferred: [[5, 1], [6, 1], [4, 2], [7, 1], [3, 3], [2, 4]] },
+      { lane: 'top', id: 'ud_skeleton', preferred: [[6, 2], [5, 2], [7, 0], [4, 1], [2, 5], [1, 6]] },
+      { lane: 'mid', id: 'ud_ghoul', preferred: [[6, 7], [7, 7], [6, 8], [7, 8], [5, 8], [6, 9]] },
+      { lane: 'mid', id: 'ud_skeleton', preferred: [[7, 6], [8, 6], [6, 6], [7, 5], [5, 9], [6, 10]] },
+      { lane: 'bot', id: 'ud_ghoul', preferred: [[11, 6], [12, 6], [11, 7], [12, 7], [10, 8], [11, 8]] },
+      { lane: 'bot', id: 'ud_skeleton', preferred: [[10, 7], [11, 5], [12, 5], [10, 6], [12, 8], [11, 9]] }
+    ];
+    const udRace = RACES.undead;
+    const ghoulDef = udRace.units.find((x) => x.id === 'ud_ghoul');
+    for (const sp of laneAnchors) {
+      let spot = null;
+      for (const c of sp.preferred) {
+        const t = tileAtColRow(c[0], c[1]);
+        if (t && !t.obstacle && !t.unit) {
+          spot = t;
+          break;
+        }
+      }
+      if (!spot) {
+        spot = state.tiles.find((t) => !t.obstacle && !t.unit && t.lane === sp.lane && t.owner !== 'player')
+          || state.tiles.find((t) => !t.obstacle && !t.unit && t.owner === 'enemy');
+      }
+      if (spot) {
+        const def = sp.id === 'ud_skeleton' ? SKELETON_UNIT : ghoulDef;
+        if (def) {
+          spot.unit = createScaledEnemyUnit(def, 'undead', state.stageCfg, 2);
+          spawnVfx({ kind: 'boss_scourge', x: spot.x, y: spot.y, life: 0.45, maxLife: 0.45 });
+          spawnBurst(spot.x, spot.y - 6, '#a855f7', 10, 54, false);
+        }
+      }
+    }
+  }
+
+  function updateBossSkills(tile, boss, dt) {
+    if (!boss || !boss.isBoss || boss.hp <= 0) return;
+    if (boss.stunTimer > 0 || boss.freezeTimer > 0) return;
+
+    if (boss.bossCasting) {
+      boss.bossCasting.timer = Math.max(0, boss.bossCasting.timer - dt);
+      if (boss.bossCasting.timer <= 0) boss.bossCasting = null;
+    }
+
+    const cdRate = (boss.bossId === 'lich_king' && boss.bossPhase >= 2) ? 1.333 : 1.0;
+    boss.bossSkillCd1 -= dt * cdRate;
+    boss.bossSkillCd2 -= dt * cdRate;
+
+    if (boss.bossId === 'grom') {
+      // Skill 1: Whirlwind (every 9s, 1.2s red ground warning ring)
+      if (boss.bossSkillCd1 <= 0) {
+        boss.bossSkillCd1 = 9.0;
+        boss.bossCasting = { name: '⚠️ 旋风斩蓄力中！', timer: 1.2 };
+        spawnBossTelegraph({
+          kind: 'whirlwind',
+          x: tile.x,
+          y: tile.y,
+          tile,
+          radiusHex: 2.0,
+          color: '#ef4444',
+          label: '⚠️ 旋风斩',
+          duration: 1.2,
+          bossUid: boss.uid,
+          onResolve: () => {
+            const cur = findActiveBossTile();
+            if (!cur || !cur.unit || cur.unit.uid !== boss.uid) return;
+            spawnVfx({ kind: 'boss_whirlwind', x: cur.x, y: cur.y, radius: state.hexR * 2.5, life: 0.42, maxLife: 0.42 });
+            spawnBurst(cur.x, cur.y - 8, '#ef4444', 18, 86, true);
+            state.shake = Math.max(state.shake, 0.55);
+            addFloatingText(cur.x, cur.y - 30, '🌀 旋风斩!', '#fca5a5', 14);
+            for (const t of state.tiles) {
+              if (t.unit && t.unit.team === 'player' && hexDist(cur, t) <= 2.1) {
+                applyDamage(t, 140, 'enemy', 'orc', { vsBuilding: 1.1 });
+              }
+            }
+          }
+        });
+      }
+    } else if (boss.bossId === 'treant_king') {
+      // Skill 1: Entangling Roots (every 10s, roots up to 3 frontline player units for 2.5s)
+      if (boss.bossSkillCd1 <= 0) {
+        boss.bossSkillCd1 = 10.0;
+        const pUnits = state.tiles
+          .filter((t) => t.unit && t.unit.team === 'player' && !t.unit.isCitadel)
+          .sort((a, b) => hexDist(tile, a) - hexDist(tile, b))
+          .slice(0, 3);
+        if (pUnits.length > 0) {
+          boss.bossCasting = { name: '🌿 施放：纠缠根须！', timer: 1.4 };
+          addFloatingText(tile.x, tile.y - 30, '🌿 纠缠根须!', '#86efac', 14);
+          for (const pt of pUnits) {
+            pt.unit.rootTimer = Math.max(pt.unit.rootTimer || 0, 2.5);
+            pt.unit.rootTickTimer = 0.5;
+            spawnBurst(pt.x, pt.y - 4, '#22c55e', 10, 46, false);
+            addFloatingText(pt.x, pt.y - 22, '纠缠!', '#86efac', 11);
+          }
+        }
+      }
+      // Skill 2: Tranquility (every 16s, heals self + nearby enemies in range 3)
+      if (boss.bossSkillCd2 <= 0) {
+        boss.bossSkillCd2 = 16.0;
+        boss.bossCasting = { name: '✨ 施放：宁静之雨！', timer: 1.8 };
+        spawnVfx({ kind: 'boss_tranquility', x: tile.x, y: tile.y, radius: state.hexR * 3.1, life: 0.65, maxLife: 0.65 });
+        addFloatingText(tile.x, tile.y - 32, '✨ 宁静之雨!', '#4ade80', 14);
+        for (const t of state.tiles) {
+          if (t.unit && t.unit.team === 'enemy' && hexDist(tile, t) <= 3.1) {
+            const heal = Math.round(t.unit.maxHp * (t.unit.isBoss ? 0.14 : 0.22));
+            t.unit.hp = Math.min(t.unit.maxHp, t.unit.hp + heal);
+            spawnBurst(t.x, t.y - 8, '#4ade80', 6, 36, false);
+            addFloatingText(t.x, t.y - 20, '+' + heal, '#86efac', 11);
+          }
+        }
+      }
+    } else if (boss.bossId === 'paladin_lord') {
+      // Skill 1: Consecration Hammer (every 11s, 1.2s golden ring on densest player cluster -> AoE + 1.5s stun)
+      if (boss.bossSkillCd1 <= 0) {
+        boss.bossSkillCd1 = 11.0;
+        const targetCenter = findDensestPlayerCluster(tile, 2.0);
+        if (targetCenter) {
+          boss.bossCasting = { name: '⚡ 奉献圣锤蓄力中！', timer: 1.2 };
+          spawnBossTelegraph({
+            kind: 'hammer',
+            x: targetCenter.x,
+            y: targetCenter.y,
+            tile: targetCenter,
+            radiusHex: 2.0,
+            color: '#facc15',
+            label: '⚠️ 奉献圣锤',
+            duration: 1.2,
+            bossUid: boss.uid,
+            onResolve: () => {
+              spawnVfx({ kind: 'boss_hammer', x: targetCenter.x, y: targetCenter.y, radius: state.hexR * 2.4, life: 0.45, maxLife: 0.45 });
+              spawnBurst(targetCenter.x, targetCenter.y - 8, '#facc15', 18, 78, true);
+              state.shake = Math.max(state.shake, 0.5);
+              addFloatingText(targetCenter.x, targetCenter.y - 30, '🔨 奉献圣锤!', '#fde047', 14);
+              for (const t of state.tiles) {
+                if (t.unit && t.unit.team === 'player' && hexDist(targetCenter, t) <= 2.1) {
+                  applyDamage(t, 165, 'enemy', 'human', { vsBuilding: 1.0 });
+                  if (t.unit && !t.unit.isCitadel) {
+                    t.unit.stunTimer = Math.max(t.unit.stunTimer || 0, 1.5);
+                    addFloatingText(t.x, t.y - 24, '眩晕!', '#fde047', 11);
+                  }
+                }
+              }
+            }
+          });
+        }
+      }
+      // Skill 2: Divine Shield (every 14s, 3.5s golden bubble reducing damage by 75%)
+      if (boss.bossSkillCd2 <= 0) {
+        boss.bossSkillCd2 = 14.0;
+        boss.bossShieldTimer = 3.5;
+        boss.bossCasting = { name: '🛡️ 圣盾术激活（减伤75%）', timer: 3.5 };
+        spawnBurst(tile.x, tile.y - 10, '#fde047', 16, 65, true);
+        addFloatingText(tile.x, tile.y - 32, '🛡️ 圣盾术!', '#fef08a', 14);
+      }
+    } else if (boss.bossId === 'lich_king') {
+      // Skill 1: Frost Nova (every 9s / 6.75s in P2, 1.2s icy blue warning ring -> 2.2s freeze + burst)
+      if (boss.bossSkillCd1 <= 0) {
+        boss.bossSkillCd1 = 9.0;
+        const nearP = state.tiles.some((t) => t.unit && t.unit.team === 'player' && hexDist(tile, t) <= 2.4);
+        const center = nearP ? tile : findDensestPlayerCluster(tile, 2.2);
+        if (center) {
+          boss.bossCasting = { name: '❄️ 冰霜新星蓄力中！', timer: 1.2 };
+          spawnBossTelegraph({
+            kind: 'frost_nova',
+            x: center.x,
+            y: center.y,
+            tile: center,
+            radiusHex: 2.2,
+            color: '#38bdf8',
+            label: '⚠️ 冰霜新星',
+            duration: 1.2,
+            bossUid: boss.uid,
+            onResolve: () => {
+              spawnVfx({ kind: 'boss_frost_nova', x: center.x, y: center.y, radius: state.hexR * 2.8, life: 0.50, maxLife: 0.50 });
+              spawnBurst(center.x, center.y - 8, '#7dd3fc', 20, 88, true);
+              state.shake = Math.max(state.shake, 0.55);
+              addFloatingText(center.x, center.y - 30, '❄️ 冰霜新星!', '#bae6fd', 14);
+              for (const t of state.tiles) {
+                if (t.unit && t.unit.team === 'player' && hexDist(center, t) <= 2.25) {
+                  applyDamage(t, 180, 'enemy', 'undead', { vsBuilding: 0.85, slow: 0.4, slowDuration: 2.4 });
+                  if (t.unit && !t.unit.isCitadel) {
+                    t.unit.freezeTimer = Math.max(t.unit.freezeTimer || 0, 2.2);
+                    addFloatingText(t.x, t.y - 24, '冻结!', '#7dd3fc', 11);
+                  }
+                }
+              }
+            }
+          });
+        }
+      }
+      // Skill 2: Death & Decay (every 12s / 9s in P2, 4s dark-purple necrotic pool dealing % maxHp/s)
+      if (boss.bossSkillCd2 <= 0) {
+        boss.bossSkillCd2 = 12.0;
+        const center = findDensestPlayerCluster(tile, 1.8);
+        if (center) {
+          boss.bossCasting = { name: '💀 施放：死亡凋零！', timer: 1.8 };
+          state.plaguePools.push({
+            tileKey: center.key,
+            x: center.x,
+            y: center.y,
+            timer: 4.0,
+            maxTimer: 4.0,
+            tickTimer: 0.45,
+            team: 'enemy',
+            dmg: 32,
+            isNecrotic: true,
+            pctDmg: 0.045
+          });
+          spawnBurst(center.x, center.y - 6, '#a855f7', 16, 62, true);
+          addFloatingText(center.x, center.y - 28, '💀 死亡凋零!', '#d8b4fe', 14);
+        }
+      }
+    }
   }
 
   function buildBoard() {
@@ -954,14 +1518,15 @@
   }
 
   function initMatch(overrideStage) {
-    const stageNum = overrideStage || state.retryStage || (state.save.winStreak + 1);
+    const rawStage = overrideStage || state.retryStage || state.save.stage || 1;
+    const stageNum = Math.max(1, Math.min(MAX_STAGE, Math.floor(rawStage)));
     state.retryStage = null;
     state.currentStage = stageNum;
     state.stageCfg = getStageConfig(stageNum);
 
-    state.enemyRaceId = pickEnemyRace(state.playerRaceId, state.save.matchesPlayed);
+    state.enemyRaceId = state.stageCfg.enemyRace || pickEnemyRace(state.playerRaceId, state.save.matchesPlayed);
     state.elapsed = 0;
-    state.gold = 155;
+    state.gold = 160;
     state.enemyGold = state.stageCfg.startGold;
     state.totalSummons = 0;
     state.totalDamage = 0;
@@ -983,11 +1548,13 @@
     state.blizzardZones = [];
     state.starfallBeams = [];
     state.plaguePools = [];
+    state.bossTelegraphs = [];
+    state.bossKilled = false;
     state.ultEnergy = 0;
     state.ultReadyHold = 0;
     state.ultCasts = 0;
     state.bloodlustTimer = 0;
-    state.enemyOpeningDelay = state.stageCfg.openingDelay || 4.2;
+    state.enemyOpeningDelay = state.stageCfg.openingDelay || 4.0;
     state.enemySkeletonRaiseCd = 0;
     state.shieldsGranted = 0;
     state.frenzyHits = 0;
@@ -1007,7 +1574,7 @@
     const eRace = RACES[state.enemyRaceId];
     const cfg = state.stageCfg;
 
-    // Player starting territory (bottom-left: 13-hex base + 6 lane-exit hexes, exact 180-deg symmetric with enemy)
+    // Player starting territory (bottom-left: 13-hex base + 6 lane-exit hexes)
     const pCoords = [
       [1, 18], [2, 18], [0, 19], [1, 19], [2, 19], [3, 19],
       [0, 20], [1, 20], [2, 20], [3, 20], [0, 21], [1, 21], [2, 21],
@@ -1020,55 +1587,61 @@
     const pCitTile = tileAtColRow(P_CIT[0], P_CIT[1]);
     pCitTile.unit = createUnitFromDef(pRace.citadel, 'player', pRace.id, true);
 
-    // Enemy starting territory (exact 180-deg mirror of player starting territory)
+    // Enemy starting territory (base + stage-specific opening territory)
     const eCoords = [
       [11, 3], [10, 3], [12, 2], [11, 2], [10, 2], [9, 2],
       [12, 1], [11, 1], [10, 1], [9, 1], [12, 0], [11, 0], [10, 0],
       [12, 3], [12, 4], [11, 4], [8, 3], [8, 1], [9, 0]
     ];
-    if (cfg.stage >= 3) {
-      eCoords.push([7, 1], [7, 4], [12, 5]);
+    if (cfg.extraEnemyTiles && cfg.extraEnemyTiles.length) {
+      for (const c of cfg.extraEnemyTiles) eCoords.push(c);
     }
     for (const c of eCoords) {
       const t = tileAtColRow(c[0], c[1]);
       if (t && !t.obstacle) t.owner = 'enemy';
     }
 
+    // Enemy Citadel (supports ★1 / ★2 / ★3 campaign starts)
     const eCitTile = tileAtColRow(E_CIT[0], E_CIT[1]);
     const eCitDef = Object.assign({}, eRace.citadel, { hp: Math.round(eRace.citadel.hp * cfg.citadelHpMult) });
-    eCitTile.unit = createUnitFromDef(eCitDef, 'enemy', eRace.id, true);
+    const eCit = createUnitFromDef(eCitDef, 'enemy', eRace.id, true);
+    const targetCitStar = Math.max(1, Math.min(3, cfg.enemyCitadelStar || 1));
+    while (eCit.star < targetCitStar) {
+      eCit.star++;
+      eCit.maxHp = Math.round(eCit.maxHp * 1.42);
+      eCit.hp = eCit.maxHp;
+      eCit.dmg = Math.round(eCit.dmg * 1.38);
+      eCit.range = +(eCit.range + 0.45).toFixed(2);
+      if (eCit.citadelIncome && eCit.citadelIncome[eCit.star - 1]) eCit.income = eCit.citadelIncome[eCit.star - 1];
+      if (eCit.tierNames && eCit.tierNames[eCit.star - 1]) eCit.name = eCit.tierNames[eCit.star - 1];
+    }
+    eCitTile.unit = eCit;
 
-    // Place initial enemy backline mine on Stage 3+
-    const eMineDef = eRace.units.find((u) => u.kind === 'mine');
-    if (cfg.startWithMine && eMineDef) {
-      const mTile = tileAtColRow(12, 1);
-      if (mTile && !mTile.obstacle && !mTile.unit) {
-        mTile.unit = createScaledEnemyUnit(eMineDef, eRace.id, cfg, 1);
+    // Stage-specific opening units (every coordinate verified walkable)
+    if (cfg.openingUnits && cfg.openingUnits.length) {
+      for (const ou of cfg.openingUnits) {
+        const t = tileAtColRow(ou.pos[0], ou.pos[1]);
+        const def = ou.id === 'ud_skeleton'
+          ? SKELETON_UNIT
+          : eRace.units.find((u) => u.id === ou.id);
+        if (t && !t.obstacle && !t.unit && def) {
+          t.owner = 'enemy';
+          t.unit = createScaledEnemyUnit(def, eRace.id, cfg, ou.star || 1);
+        }
       }
     }
 
-    // Place initial enemy defenders/outposts along all 3 lanes (all verified non-obstacle)
-    const ePool = eRace.units.filter((u) => u.kind !== 'mine');
-    const starters = [
-      { pos: [8, 3], idx: 2 },  // mid mouth
-      { pos: [8, 1], idx: 3 },  // top lane exit
-      { pos: [12, 4], idx: 0 }, // bot lane exit
-      { pos: [7, 4], idx: 1 },  // mid defender
-      { pos: [7, 1], idx: 2 },  // top flank
-      { pos: [12, 5], idx: 0 }  // bot flank
-    ];
-    const starterCount = Math.min(starters.length, cfg.starters);
-    for (let i = 0; i < starterCount; i++) {
-      const st = starters[i];
-      const t = tileAtColRow(st.pos[0], st.pos[1]);
-      const def = ePool[st.idx % ePool.length];
-      if (t && def && !t.unit) {
-        // On Stage 4+, inner tower starts at ★2
-        const initStar = (cfg.stage >= 4 && i === 0) ? 2 : 1;
-        t.unit = createScaledEnemyUnit(def, eRace.id, cfg, initStar);
+    // Spawn Stage Boss (Stages 3, 6, 8, 10) cleanly on a walkable hex
+    if (cfg.boss) {
+      const bt = tileAtColRow(cfg.boss.pos[0], cfg.boss.pos[1]);
+      if (bt && !bt.obstacle) {
+        bt.owner = 'enemy';
+        bt.unit = createBossUnit(cfg.boss);
       }
     }
 
+    if (dom.toastLayer) dom.toastLayer.innerHTML = '';
+    showStageBanner(cfg);
     updateHud();
   }
 
@@ -1727,6 +2300,8 @@
       dmg *= atkSyn.tier.siegeBonus;
     }
 
+    if (target.bossShieldTimer > 0) dmg *= 0.25;
+    if (target.bossFrostArmor) dmg *= 0.75;
     const finalDmg = Math.max(1, Math.round(dmg));
     let remainingDmg = finalDmg;
 
@@ -1793,6 +2368,21 @@
       }
     }
 
+    // Boss Phase / Enrage Thresholds
+    if (target.isBoss && target.hp > 0) {
+      const ratio = target.hp / target.maxHp;
+      if (target.bossId === 'grom' && !target.bossEnraged && ratio <= 0.50) {
+        target.bossEnraged = true;
+        target.bossBloodlustTimer = 5.0;
+        target.isFrenzy = true;
+        spawnBurst(targetTile.x, targetTile.y - 10, '#ef4444', 20, 80, true);
+        showToast('👑 地狱咆哮触发【嗜血狂怒】！攻速飙升 80%！', true);
+        addFloatingText(targetTile.x, targetTile.y - 34, '🔥 嗜血狂怒!', '#fca5a5', 14);
+      } else if (target.bossId === 'lich_king' && target.bossPhase === 1 && ratio <= 0.50) {
+        triggerLichKingPhase2(targetTile, target);
+      }
+    }
+
     if (target.hp <= 0) {
       handleUnitDeath(targetTile, attackerTeam);
     }
@@ -1841,11 +2431,19 @@
     if (dead.team === 'enemy') {
       state.kills++;
       addUltEnergy(2.5);
-      const bounty = dead.kind === 'tower' ? 42
+      const bounty = dead.isBoss ? 85
+        : dead.kind === 'tower' ? 42
         : dead.kind === 'siege' ? 38
         : (dead.kind === 'mine' || dead.id === 'ud_skeleton') ? 16 : 26;
       state.gold += bounty;
-      addFloatingText(tile.x, tile.y - 28, '+' + bounty + '🪙', '#ffe066', 13);
+      addFloatingText(tile.x, tile.y - 28, '+' + bounty + '🪙', '#ffe066', dead.isBoss ? 16 : 13);
+      if (dead.isBoss) {
+        state.bossKilled = true;
+        addUltEnergy(25);
+        state.shake = Math.max(state.shake, 0.85);
+        spawnBurst(tile.x, tile.y - 10, '#fde047', 26, 95, true);
+        showToast('⚔️ 击败 Boss「' + dead.bossName + '」！获得 +' + bounty + '🪙！');
+      }
 
       // Contiguous kill flip: adjacent to player territory -> flip ONLY this hex;
       // distant snipe -> clear to neutral (no floating blue islands!)
@@ -1887,7 +2485,35 @@
   }
 
   function updateEnemyAI(dt) {
+    if (state.stageBannerTimer > 0 && dom.stageBanner) {
+      state.stageBannerTimer = Math.max(0, state.stageBannerTimer - dt);
+      if (state.stageBannerTimer <= 0.4 && !dom.stageBanner.classList.contains('fading')) {
+        dom.stageBanner.classList.add('fading');
+      }
+      if (state.stageBannerTimer <= 0) {
+        dom.stageBanner.classList.add('hidden');
+      }
+    }
+
     if (state.phase !== 'playing') return;
+
+    // Update Boss warning telegraphs
+    for (let i = state.bossTelegraphs.length - 1; i >= 0; i--) {
+      const tg = state.bossTelegraphs[i];
+      tg.timer -= dt;
+      if (tg.kind === 'whirlwind' && tg.bossUid) {
+        const bt = findActiveBossTile();
+        if (bt && bt.unit && bt.unit.uid === tg.bossUid) {
+          tg.x = bt.x;
+          tg.y = bt.y;
+          tg.tile = bt;
+        }
+      }
+      if (tg.timer <= 0) {
+        state.bossTelegraphs.splice(i, 1);
+        if (typeof tg.onResolve === 'function') tg.onResolve();
+      }
+    }
     const cfg = state.stageCfg;
 
     // Enemy passive income
@@ -2187,12 +2813,13 @@
   function grantChest(tile, team) {
     if (!tile || !tile.chest || !tile.chestClaimed || tile.chestClaimed[team]) return;
     tile.chestClaimed[team] = true;
+    const goldAmt = (state.stageCfg && state.stageCfg.chestGold) || 25;
     if (team === 'player') {
-      state.gold += 25;
-      addFloatingText(tile.x, tile.y - 26, '宝箱 +25🪙', '#fde047', 13);
+      state.gold += goldAmt;
+      addFloatingText(tile.x, tile.y - 26, (goldAmt >= 60 ? '双倍宝箱 +' : '宝箱 +') + goldAmt + '🪙', '#fde047', goldAmt >= 60 ? 15 : 13);
     } else {
-      state.enemyGold += 25;
-      addFloatingText(tile.x, tile.y - 26, '敌获宝箱 +25', '#fca5a5', 12);
+      state.enemyGold += goldAmt;
+      addFloatingText(tile.x, tile.y - 26, '敌获宝箱 +' + goldAmt, '#fca5a5', 12);
     }
     spawnBurst(tile.x, tile.y - 6, '#facc15', 12, 60, true);
   }
@@ -2542,13 +3169,20 @@
         pool.tickTimer = 0.6;
         const centerTile = state.tileMap.get(pool.tileKey);
         if (centerTile) {
+          const calcPoolDmg = (u, scale) => {
+            if (pool.isNecrotic && pool.pctDmg) {
+              const pctAmt = Math.round(u.maxHp * pool.pctDmg * scale);
+              return Math.max(16, u.isCitadel ? Math.min(75, pctAmt) : pctAmt);
+            }
+            return Math.round(pool.dmg * scale);
+          };
           if (centerTile.unit && centerTile.unit.team !== pool.team) {
-            applyDamage(centerTile, pool.dmg, pool.team, 'undead', { vsBuilding: 1 });
+            applyDamage(centerTile, calcPoolDmg(centerTile.unit, 1.0), pool.team, 'undead', { vsBuilding: 1 });
             state.plagueTicks++;
           }
           for (const nb of getNeighbors(centerTile)) {
             if (nb.unit && nb.unit.team !== pool.team) {
-              applyDamage(nb, Math.round(pool.dmg * 0.45), pool.team, 'undead', { vsBuilding: 1 });
+              applyDamage(nb, calcPoolDmg(nb.unit, pool.isNecrotic ? 0.85 : 0.45), pool.team, 'undead', { vsBuilding: 1 });
               state.plagueTicks++;
             }
           }
@@ -2571,6 +3205,19 @@
       if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt * 5.0);
       if (u.slowTimer > 0) u.slowTimer = Math.max(0, u.slowTimer - dt);
       if (u.ensnareTimer > 0) u.ensnareTimer = Math.max(0, u.ensnareTimer - dt);
+      if (u.stunTimer > 0) u.stunTimer = Math.max(0, u.stunTimer - dt);
+      if (u.freezeTimer > 0) u.freezeTimer = Math.max(0, u.freezeTimer - dt);
+      if (u.bossShieldTimer > 0) u.bossShieldTimer = Math.max(0, u.bossShieldTimer - dt);
+      if (u.bossBloodlustTimer > 0) u.bossBloodlustTimer = Math.max(0, u.bossBloodlustTimer - dt);
+      if (u.rootTimer > 0) {
+        u.rootTimer = Math.max(0, u.rootTimer - dt);
+        u.rootTickTimer = (u.rootTickTimer || 0.5) - dt;
+        if (u.rootTickTimer <= 0 && u.hp > 0) {
+          u.rootTickTimer = 0.5;
+          applyDamage(tile, 12, 'enemy', 'nightelf', null);
+          if (tile.unit !== u || u.hp <= 0) continue;
+        }
+      }
       if (u.poisonTimer > 0) {
         u.poisonTimer = Math.max(0, u.poisonTimer - dt);
         u.poisonTickTimer -= dt;
@@ -2652,6 +3299,13 @@
         effRange += syn.tier.rangeBonus;
       }
 
+      if (u.isBoss) {
+        if (u.bossBloodlustTimer > 0) spdMult *= 1.80;
+        updateBossSkills(tile, u, dt);
+        if (tile.unit !== u || u.hp <= 0) continue;
+      }
+      if (u.stunTimer > 0 || u.freezeTimer > 0) continue;
+
       const targetInRange = findNearestEnemyTile(tile, u.team, effRange);
 
       if (targetInRange) {
@@ -2673,7 +3327,7 @@
         // Keep attack ready as soon as soldier steps into range
         if (u.cdTimer > 0.12) u.cdTimer = Math.max(0.12, u.cdTimer - dt * spdMult);
         // Mobile soldiers march forward hex-by-hex when no enemy is in range!
-        if (u.canMove && u.moveProgress >= 1) {
+        if (u.canMove && u.moveProgress >= 1 && !(u.rootTimer > 0)) {
           let moveMult = u.slowTimer > 0 ? 0.55 : 1.0;
           if (u.team === 'player' && u.raceId === 'orc' && state.bloodlustTimer > 0) moveMult *= 1.40;
           u.moveTimer -= dt * moveMult;
@@ -2822,9 +3476,16 @@
     state.save.matchesPlayed++;
     const playedStage = state.currentStage;
     const cfg = state.stageCfg;
+    const isGrandVictory = playerWon && playedStage >= MAX_STAGE;
 
     if (playerWon) {
-      state.save.winStreak = Math.max(state.save.winStreak + 1, playedStage);
+      state.save.winStreak = (state.save.winStreak || 0) + 1;
+      if (!state.save.clearedStages.includes(playedStage)) {
+        state.save.clearedStages.push(playedStage);
+      }
+      const nextStageNum = Math.min(MAX_STAGE, playedStage + 1);
+      state.save.maxUnlockedStage = Math.max(state.save.maxUnlockedStage || 1, nextStageNum);
+      state.save.stage = nextStageNum;
       state.retryStage = null;
       SFX.victory();
       state.fireworkTimer = 0.05;
@@ -2835,16 +3496,25 @@
     }
     writeSave(state.save);
 
-    const nextCfg = getStageConfig(state.save.winStreak + 1);
-    dom.resultTitle.textContent = playerWon ? ('第 ' + playedStage + ' 关 · 大获全胜！') : ('第 ' + playedStage + ' 关 · 防线失守');
-    dom.resultStreak.textContent = playerWon
-      ? ('连胜 x' + state.save.winStreak + ' · 下一关：' + nextCfg.tierName)
-      : ('连胜归零 · ' + cfg.tierName + '难度的敌军攻破了主城');
-    dom.resultCrest.style.display = playerWon ? 'flex' : 'none';
-    dom.btnNextMatch.textContent = playerWon
-      ? ('挑战第 ' + nextCfg.stage + ' 关（' + nextCfg.tierName + '）')
-      : '再战本关';
+    const nextCfg = getStageConfig(Math.min(MAX_STAGE, playedStage + 1));
+    if (dom.resultCard) dom.resultCard.classList.toggle('grand-victory', isGrandVictory);
+    if (dom.resultShield) dom.resultShield.textContent = isGrandVictory ? '🏆' : '🛡️';
 
+    if (isGrandVictory) {
+      dom.resultTitle.textContent = '🏆 艾泽拉斯大获全胜！';
+      dom.resultStreak.textContent = '征服全部 10 关战役 · 击败巫妖王（连胜 x' + state.save.winStreak + '）';
+      dom.btnNextMatch.textContent = '再战第 10 关（冰冠王座）';
+    } else if (playerWon) {
+      dom.resultTitle.textContent = '第 ' + playedStage + ' 关 · 大获全胜！';
+      dom.resultStreak.textContent = '连胜 x' + state.save.winStreak + ' · 下一关：第 ' + nextCfg.stage + ' 关 ' + nextCfg.name;
+      dom.btnNextMatch.textContent = '挑战第 ' + nextCfg.stage + ' 关（' + nextCfg.name + '）';
+    } else {
+      dom.resultTitle.textContent = '第 ' + playedStage + ' 关 · 防线失守';
+      dom.resultStreak.textContent = cfg.name + '（' + cfg.tierName + '）攻破了防线';
+      dom.btnNextMatch.textContent = '再战第 ' + playedStage + ' 关';
+    }
+
+    dom.resultCrest.style.display = playerWon ? 'flex' : 'none';
     dom.resultStats.innerHTML =
       '<div class="stat-cell"><div class="stat-num">' + Math.round(state.elapsed) + 's</div><div class="stat-lbl">耗时</div></div>' +
       '<div class="stat-cell"><div class="stat-num">' + state.kills + '</div><div class="stat-lbl">击杀敌军</div></div>' +
@@ -2866,7 +3536,7 @@
     dom.bottomRaceIcon.textContent = pRace.icon;
 
     if (dom.stagePill) {
-      dom.stagePill.textContent = '第 ' + cfg.stage + ' 关 · ' + cfg.tierName;
+      dom.stagePill.textContent = '第 ' + cfg.stage + '/' + MAX_STAGE + ' 关 · ' + cfg.name + ' ▾';
       dom.stagePill.className = 'stage-pill ' + cfg.tierClass;
     }
 
@@ -2945,12 +3615,127 @@
       dom.streakPill.classList.add('hidden');
     }
 
-    const nextCfg = getStageConfig(state.save.winStreak + 1);
+    const curCfg = getStageConfig(state.save.stage || 1);
     if (dom.startStageVal) {
-      dom.startStageVal.textContent = '第 ' + nextCfg.stage + ' 关 · ' + nextCfg.tierName;
+      dom.startStageVal.textContent = '第 ' + curCfg.stage + '/' + MAX_STAGE + ' 关 · ' + curCfg.name;
     }
     dom.startStreakVal.textContent = String(state.save.winStreak);
     dom.btnSound.textContent = SFX.muted ? '🔇' : '🔊';
+    updateBossHud();
+  }
+
+  function updateBossHud() {
+    if (!dom.bossHudBar) return;
+    const bt = findActiveBossTile();
+    if (!bt || !bt.unit) {
+      dom.bossHudBar.classList.add('hidden');
+      return;
+    }
+    const b = bt.unit;
+    dom.bossHudBar.classList.remove('hidden');
+    dom.bossHudBar.classList.toggle('boss-ice', b.bossId === 'lich_king');
+    dom.bossHudName.textContent = b.bossName || b.name;
+    const hpRatio = Math.max(0, Math.min(100, (b.hp / Math.max(1, b.maxHp)) * 100));
+    dom.bossHudHpFill.style.width = hpRatio.toFixed(1) + '%';
+    dom.bossHudHpText.textContent = Math.max(0, Math.ceil(b.hp)) + ' / ' + b.maxHp;
+
+    if (dom.bossHudPhase) {
+      if (b.bossId === 'lich_king') {
+        dom.bossHudPhase.textContent = b.bossPhase >= 2 ? 'P2 狂暴' : 'P1';
+        dom.bossHudPhase.classList.toggle('phase-2', b.bossPhase >= 2);
+      } else if (b.bossEnraged) {
+        dom.bossHudPhase.textContent = '狂暴';
+        dom.bossHudPhase.classList.add('phase-2');
+      } else {
+        dom.bossHudPhase.textContent = 'BOSS';
+        dom.bossHudPhase.classList.remove('phase-2');
+      }
+    }
+
+    if (dom.bossHudSkill) {
+      const activeTg = state.bossTelegraphs.find((tg) => tg.bossUid === b.uid);
+      if (activeTg && activeTg.label) {
+        dom.bossHudSkill.textContent = activeTg.label + ' 即将爆发 (' + activeTg.timer.toFixed(1) + 's)';
+        dom.bossHudSkill.classList.remove('hidden');
+      } else if (b.bossCasting && b.bossCasting.name) {
+        dom.bossHudSkill.textContent = b.bossCasting.name;
+        dom.bossHudSkill.classList.remove('hidden');
+      } else if (b.bossShieldTimer > 0) {
+        dom.bossHudSkill.textContent = '🛡️ 圣盾术激活中 (' + b.bossShieldTimer.toFixed(1) + 's)';
+        dom.bossHudSkill.classList.remove('hidden');
+      } else {
+        dom.bossHudSkill.classList.add('hidden');
+      }
+    }
+  }
+
+  function openStageModal() {
+    if (!dom.stageModal || !dom.stageList) return;
+    if (state.phase === 'playing') {
+      state.stageModalReturnPhase = 'playing';
+      state.phase = 'paused';
+    } else {
+      state.stageModalReturnPhase = null;
+    }
+    dom.pauseModal.classList.add('hidden');
+    dom.resultModal.classList.add('hidden');
+    const maxUnlocked = Math.max(state.currentStage, state.save.maxUnlockedStage || 1);
+    if (dom.stageModalSub) {
+      dom.stageModalSub.textContent = '已解锁 ' + maxUnlocked + ' / ' + MAX_STAGE + ' 关 · 点击任意已解锁关卡立即挑战';
+    }
+    dom.stageList.innerHTML = '';
+    for (const st of CAMPAIGN_STAGES) {
+      const unlocked = st.stage <= maxUnlocked;
+      const cleared = (state.save.clearedStages || []).includes(st.stage);
+      const isCurrent = st.stage === state.currentStage;
+      const eRace = RACES[st.enemyRace] || RACES.orc;
+      const btn = document.createElement('button');
+      btn.className = 'stage-item' +
+        (isCurrent ? ' current' : '') +
+        (st.boss ? ' boss-stage' : '') +
+        (!unlocked ? ' locked' : '');
+      btn.disabled = !unlocked;
+      const statusHtml = !unlocked
+        ? '<span class="stage-item-status locked">🔒 未解锁</span>'
+        : isCurrent
+          ? '<span class="stage-item-status active">当前 ▶</span>'
+          : cleared
+            ? '<span class="stage-item-status cleared">已通关 ✅</span>'
+            : '<span class="stage-item-status open">可挑战</span>';
+      btn.innerHTML =
+        '<div class="stage-num-badge">' + st.stage + '</div>' +
+        '<div class="stage-item-main">' +
+          '<div class="stage-item-top">' +
+            '<span class="stage-item-name">' + st.name + '</span>' +
+            (st.boss ? '<span class="stage-boss-chip">👑 ' + st.boss.name + '</span>' : '') +
+          '</div>' +
+          '<div class="stage-item-meta">' + eRace.icon + ' 敌方：' + eRace.name + ' · ' + st.starsLabel + ' ' + st.tierName + '</div>' +
+        '</div>' +
+        statusHtml;
+      if (unlocked) {
+        btn.addEventListener('click', () => {
+          SFX.unlock();
+          dom.stageModal.classList.add('hidden');
+          dom.raceModal.classList.add('hidden');
+          state.stageModalReturnPhase = null;
+          state.save.stage = st.stage;
+          writeSave(state.save);
+          initMatch(st.stage);
+          state.phase = 'playing';
+        });
+      }
+      dom.stageList.appendChild(btn);
+    }
+    dom.stageModal.classList.remove('hidden');
+  }
+
+  function closeStageModal() {
+    if (!dom.stageModal) return;
+    dom.stageModal.classList.add('hidden');
+    if (state.stageModalReturnPhase === 'playing') {
+      state.phase = 'playing';
+    }
+    state.stageModalReturnPhase = null;
   }
 
   function renderRaceModal() {
@@ -3260,6 +4045,15 @@
     openInfoModal();
   });
   dom.btnCloseInfo.addEventListener('click', () => dom.infoModal.classList.add('hidden'));
+  if (dom.stagePill) {
+    dom.stagePill.addEventListener('click', () => {
+      SFX.unlock();
+      openStageModal();
+    });
+  }
+  if (dom.btnCloseStage) dom.btnCloseStage.addEventListener('click', closeStageModal);
+  if (dom.btnPauseStages) dom.btnPauseStages.addEventListener('click', openStageModal);
+  if (dom.btnResultStages) dom.btnResultStages.addEventListener('click', openStageModal);
 
   dom.btnPause.addEventListener('click', () => {
     if (state.phase === 'playing') {
@@ -3338,6 +4132,15 @@
   global.__HEX_GAME__ = {
     getState: () => state,
     getStageConfig,
+    getCampaignStages: () => CAMPAIGN_STAGES,
+    openStageModal,
+    closeStageModal,
+    getActiveBoss: () => findActiveBossTile(),
+    unlockAllStages: () => {
+      state.save.maxUnlockedStage = MAX_STAGE;
+      state.save.clearedStages = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      writeSave(state.save);
+    },
     getSynergyState,
     initMatch,
     trySummonOnTile,

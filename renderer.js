@@ -483,28 +483,41 @@
     ctx.restore();
   }
 
-  function drawChest(ctx, tile, r, time) {
+  function drawChest(ctx, tile, r, time, isDouble) {
     if (!tile.chest) return;
     const claimed = tile.chestClaimed && tile.chestClaimed.player && tile.owner === 'player';
     const cx = tile.x;
     const cy = tile.y - 2;
     const bob = Math.sin(time * 3 + tile.col) * 1.2;
-    const sc = Math.max(0.82, Math.min(1.15, r / 23));
+    const sc = Math.max(0.82, Math.min(1.15, r / 23)) * (isDouble && !claimed ? 1.16 : 1);
     ctx.save();
     ctx.translate(cx, cy + bob);
     ctx.scale(sc, sc);
     if (!claimed) {
-      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 14);
-      glow.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+      const glowR = isDouble ? 19 : 14;
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, glowR);
+      glow.addColorStop(0, isDouble ? 'rgba(254, 240, 138, 0.85)' : 'rgba(253, 224, 71, 0.55)');
+      glow.addColorStop(0.55, isDouble ? 'rgba(250, 204, 21, 0.45)' : 'rgba(253, 224, 71, 0.15)');
       glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
       ctx.fill();
+      if (isDouble) {
+        for (let k = 0; k < 4; k++) {
+          const a = time * 2.6 + (k * Math.PI) / 2;
+          const sx = Math.cos(a) * 12;
+          const sy = Math.sin(a) * 7.5;
+          ctx.fillStyle = k % 2 === 0 ? '#fffbeb' : '#fde047';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     }
-    ctx.fillStyle = claimed ? '#a16207' : '#f59e0b';
-    ctx.strokeStyle = '#1b1f2a';
-    ctx.lineWidth = 1.4;
+    ctx.fillStyle = claimed ? '#a16207' : (isDouble ? '#fbbf24' : '#f59e0b');
+    ctx.strokeStyle = isDouble && !claimed ? '#fef08a' : '#1b1f2a';
+    ctx.lineWidth = isDouble && !claimed ? 1.7 : 1.4;
     drawRoundRect(ctx, -8.5, -5.5, 17, 11.5, 2.5);
     ctx.fill();
     ctx.stroke();
@@ -515,6 +528,19 @@
     ctx.arc(0, 0.2, 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    if (isDouble && !claimed) {
+      drawRoundRect(ctx, -13, -16, 26, 10, 4);
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '900 7.8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('60🪙', 0, -10.8);
+    }
     ctx.restore();
   }
 
@@ -2486,12 +2512,116 @@
 
       }
 
+      // Boss pulsing ground aura ring
+      if (unit.isBoss) {
+        ctx.save();
+        const isLich = unit.bossId === 'lich_king';
+        const isP2 = unit.bossPhase >= 2 || unit.bossEnraged;
+        const pulse = 0.65 + 0.30 * Math.sin(time * (isP2 ? 9 : 5));
+        const rx = (isLich ? 26 : 23) * s;
+        const ry = (isLich ? 13 : 11.5) * s;
+        const auraGrad = ctx.createRadialGradient(0, 7 * s, 2, 0, 7 * s, rx);
+        if (isLich) {
+          auraGrad.addColorStop(0, isP2 ? 'rgba(168, 85, 247, 0.55)' : 'rgba(56, 189, 248, 0.52)');
+          auraGrad.addColorStop(0.65, 'rgba(30, 64, 175, 0.28)');
+          auraGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        } else {
+          auraGrad.addColorStop(0, 'rgba(250, 204, 21, 0.50)');
+          auraGrad.addColorStop(0.65, 'rgba(220, 38, 38, 0.32)');
+          auraGrad.addColorStop(1, 'rgba(127, 29, 29, 0)');
+        }
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 7 * s, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isLich
+          ? (isP2 ? 'rgba(216, 180, 254, ' + pulse.toFixed(2) + ')' : 'rgba(103, 232, 249, ' + pulse.toFixed(2) + ')')
+          : 'rgba(250, 204, 21, ' + pulse.toFixed(2) + ')';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.save();
-      ctx.scale(s * pop, s * pop);
+      const bScale = unit.isBoss ? (unit.bossScale || 1.45) : 1;
+      ctx.scale(s * pop * bScale, s * pop * bScale);
       if (unit.isCitadel) {
         window.HEX_UNIT_MODELS ? window.HEX_UNIT_MODELS.drawCitadel(ctx, unit, { time, team: unit.team, star: unit.star, atkAnim: unit.atkAnim }) : drawCitadelSprite(ctx, unit.raceId, unit.team, time, unit.star);
       } else {
         window.HEX_UNIT_MODELS ? window.HEX_UNIT_MODELS.drawUnit(ctx, unit, { time: time + unit.animOffset, team: unit.team, star: unit.star, atkAnim: unit.atkAnim }) : drawRaceUnitSprite(ctx, unit.sprite, unit.team, time + unit.animOffset, unit.atkAnim);
+      }
+
+      // Lich King custom dark-ice horned crown & Frostmourne blue aura
+      if (unit.isBoss && unit.bossId === 'lich_king') {
+        ctx.save();
+        const icePulse = 0.55 + 0.35 * Math.sin(time * 6.5);
+        // Frostmourne blue mist behind blade/hand
+        const fg = ctx.createRadialGradient(8, -6, 1, 8, -6, 14);
+        fg.addColorStop(0, 'rgba(186, 230, 253, ' + (0.7 * icePulse).toFixed(2) + ')');
+        fg.addColorStop(0.55, 'rgba(56, 189, 248, 0.35)');
+        fg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(8, -6, 14, 0, Math.PI * 2);
+        ctx.fill();
+        // Horned Ice Crown
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-7.5, -18);
+        ctx.lineTo(-9.5, -26);
+        ctx.lineTo(-4.5, -21);
+        ctx.lineTo(0, -28.5);
+        ctx.lineTo(4.5, -21);
+        ctx.lineTo(9.5, -26);
+        ctx.lineTo(7.5, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Glowing icy eyes under crown
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(-2.4, -15.5, 1.35, 0, Math.PI * 2);
+        ctx.arc(2.4, -15.5, 1.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Boss Divine Shield golden dome (Paladin Lord)
+      if (unit.bossShieldTimer > 0) {
+        ctx.save();
+        const dp = 0.72 + 0.25 * Math.sin(time * 9);
+        ctx.beginPath();
+        ctx.ellipse(0, -5, 22, 20, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.26)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(250, 204, 21, ' + dp.toFixed(2) + ')';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Boss Frost Armor orbiting ice shards (Lich King P2)
+      if (unit.bossFrostArmor) {
+        ctx.save();
+        for (let i = 0; i < 4; i++) {
+          const a = time * 3.4 + (i * Math.PI) / 2;
+          const ox = Math.cos(a) * 16;
+          const oy = -6 + Math.sin(a) * 7;
+          ctx.fillStyle = '#bae6fd';
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy - 3.5);
+          ctx.lineTo(ox + 2.4, oy);
+          ctx.lineTo(ox, oy + 3.5);
+          ctx.lineTo(ox - 2.4, oy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
       // Human Golden Holy Shield bubble
@@ -2542,6 +2672,59 @@
         ctx.arc(-6, -4 - pb, 2.2, 0, Math.PI * 2);
         ctx.arc(6, -1 - ((pb + 4) % 8), 1.8, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
+      }
+
+      // Frozen ice crystal overlay (Lich King Frost Nova)
+      if (unit.freezeTimer > 0) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.42)';
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-12, 8);
+        ctx.lineTo(-14, -8);
+        ctx.lineTo(-5, -18);
+        ctx.lineTo(6, -17);
+        ctx.lineTo(14, -7);
+        ctx.lineTo(11, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Entangling Roots emerald vines (Ancient Treant King)
+      if (unit.rootTimer > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-12, 9);
+        ctx.quadraticCurveTo(-5, -2, 10, 4);
+        ctx.moveTo(12, 9);
+        ctx.quadraticCurveTo(4, -3, -10, 3);
+        ctx.moveTo(-8, 10);
+        ctx.quadraticCurveTo(0, 1, 8, 10);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Stun orbiting yellow stars (Paladin Lord Consecration Hammer)
+      if (unit.stunTimer > 0) {
+        ctx.save();
+        for (let i = 0; i < 3; i++) {
+          const a = time * 6.5 + (i * Math.PI * 2) / 3;
+          const sx = Math.cos(a) * 9;
+          const sy = -22 + Math.sin(a) * 3;
+          ctx.fillStyle = '#fde047';
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -2621,10 +2804,11 @@
     }
 
     // HP & Shield bar
-    if (hasBar) {
-      const bw = unit.isCitadel ? 38 : 26;
-      const bh = barH;
-      let by = unit.isCitadel ? -32 * s : -23 * s;
+    if (hasBar || unit.isBoss) {
+      const bScaleOverlay = unit.isBoss ? (unit.bossScale || 1.45) : 1;
+      const bw = unit.isBoss ? 44 : (unit.isCitadel ? 38 : 26);
+      const bh = unit.isBoss ? 6 : barH;
+      let by = unit.isCitadel ? -32 * s : -23 * s * bScaleOverlay;
       if (refined) {
         const tier = Math.max(1, Math.min(3, Math.round(Number(unit.star) || 1)));
         let top = unit.isCitadel
@@ -2641,7 +2825,7 @@
           const crown = unit.isCitadel ? -60 : (tall ? -42 : (unit.sprite === 'orc_headhunter' ? -36 : -32));
           top = Math.min(top, crown - (unit.isCitadel ? 6 : 5.5));
         }
-        by = top * s * pop - bh - 2;
+        by = top * s * pop * bScaleOverlay - bh - (unit.isBoss ? 5 : 2);
         const transform = ctx.getTransform ? ctx.getTransform() : null;
         if (transform && transform.d > 0) by = Math.max(by, 6 - transform.f / transform.d);
       }
@@ -2651,8 +2835,26 @@
       ctx.fill();
       if (ratio > 0) {
         drawRoundRect(ctx, -bw / 2 + 1, by + 1, (bw - 2) * ratio, bh - 2, 2);
-        ctx.fillStyle = unit.team === 'player' ? '#4ef28a' : '#ff5757';
+        ctx.fillStyle = unit.isBoss ? (unit.bossId === 'lich_king' ? '#38bdf8' : '#f97316') : (unit.team === 'player' ? '#4ef28a' : '#ff5757');
         ctx.fill();
+      }
+      if (unit.isBoss) {
+        ctx.save();
+        const tagW = 46;
+        const tagH = 12;
+        const tagY = by - tagH - 2;
+        drawRoundRect(ctx, -tagW / 2, tagY, tagW, tagH, 5);
+        ctx.fillStyle = unit.bossId === 'lich_king' ? 'rgba(30, 27, 75, 0.94)' : 'rgba(127, 29, 29, 0.94)';
+        ctx.fill();
+        ctx.strokeStyle = unit.bossId === 'lich_king' ? '#67e8f9' : '#fde047';
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '900 8.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('👑 BOSS', 0, tagY + tagH / 2 + 0.5);
+        ctx.restore();
       }
       if (unit.shield > 0) {
         const sRatio = Math.max(0.08, Math.min(1, unit.shield / Math.max(1, unit.maxShield || unit.maxHp * 0.25)));
@@ -2982,6 +3184,50 @@
         ctx.stroke();
       }
 
+      if (v.kind === 'boss_whirlwind') {
+        const rr = (v.radius || 56) * (0.45 + 0.55 * p);
+        ctx.strokeStyle = 'rgba(239, 68, 68, ' + (alpha * 0.92).toFixed(2) + ')';
+        ctx.lineWidth = 5 * (1 - p * 0.45);
+        for (let k = 0; k < 3; k++) {
+          const a0 = p * 8 + (k * Math.PI * 2) / 3;
+          ctx.beginPath();
+          ctx.arc(v.x, v.y, rr * (0.72 + k * 0.12), a0, a0 + 1.55);
+          ctx.stroke();
+        }
+      } else if (v.kind === 'boss_frost_nova') {
+        const rr = (v.radius || 64) * (0.25 + 0.85 * p);
+        ctx.fillStyle = 'rgba(56, 189, 248, ' + (alpha * 0.28).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.ellipse(v.x, v.y, rr, rr * 0.82, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(224, 242, 254, ' + alpha.toFixed(2) + ')';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+      } else if (v.kind === 'boss_hammer') {
+        const rr = (v.radius || 54) * (0.3 + 0.75 * p);
+        ctx.fillStyle = 'rgba(250, 204, 21, ' + (alpha * 0.30).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.ellipse(v.x, v.y, rr, rr * 0.82, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(254, 240, 138, ' + alpha.toFixed(2) + ')';
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+      } else if (v.kind === 'boss_tranquility') {
+        const rr = (v.radius || 75);
+        ctx.strokeStyle = 'rgba(74, 222, 128, ' + (alpha * 0.75).toFixed(2) + ')';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(v.x, v.y, rr * (0.5 + 0.5 * p), rr * 0.8 * (0.5 + 0.5 * p), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (v.kind === 'boss_scourge') {
+        const w = 18 * (1 - p * 0.3);
+        const g = ctx.createLinearGradient(v.x, v.y - 110, v.x, v.y + 8);
+        g.addColorStop(0, 'rgba(168, 85, 247, 0)');
+        g.addColorStop(0.5, 'rgba(147, 51, 234, ' + (alpha * 0.85).toFixed(2) + ')');
+        g.addColorStop(1, 'rgba(56, 189, 248, ' + alpha.toFixed(2) + ')');
+        ctx.fillStyle = g;
+        ctx.fillRect(v.x - w / 2, v.y - 110, w, 118);
+      }
       ctx.restore();
     }
   }
@@ -3036,8 +3282,22 @@
       pg.addColorStop(0, 'rgba(134, 239, 172, 0.75)');
       pg.addColorStop(0.65, 'rgba(34, 197, 94, 0.55)');
       pg.addColorStop(1, 'rgba(21, 128, 61, 0.15)');
-      ctx.fillStyle = pg;
-      ctx.fill();
+      if (pl.isNecrotic) {
+        const ng = ctx.createRadialGradient(pl.x, pl.y, 4, pl.x, pl.y, rr * 1.45);
+        ng.addColorStop(0, 'rgba(192, 132, 252, 0.82)');
+        ng.addColorStop(0.55, 'rgba(107, 33, 168, 0.68)');
+        ng.addColorStop(1, 'rgba(30, 27, 75, 0.16)');
+        ctx.fillStyle = ng;
+        ctx.beginPath();
+        ctx.ellipse(pl.x, pl.y, rr * 1.45, rr * 1.18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(216, 180, 254, 0.82)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = pg;
+        ctx.fill();
+      }
 
       for (let i = 0; i < 4; i++) {
         const phase = (time * 2.2 + i * 1.57 + pl.x * 0.05) % 1;
@@ -3047,6 +3307,51 @@
         ctx.arc(bx, by, 2.2 + (1 - phase) * 1.8, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(187, 247, 208, ' + ((1 - phase) * 0.85).toFixed(2) + ')';
         ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawBossTelegraphs(ctx, telegraphs, isoY, time) {
+    if (!telegraphs || !telegraphs.length) return;
+    const iso = isoY || ISO_Y;
+    for (const tg of telegraphs) {
+      const pct = Math.max(0, Math.min(1, 1 - tg.timer / Math.max(0.05, tg.maxTimer)));
+      const rx = tg.radiusPx || 62;
+      const ry = rx * iso;
+      const col = tg.color || '#ef4444';
+      ctx.save();
+      // Outer warning zone
+      ctx.beginPath();
+      ctx.ellipse(tg.x, tg.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = col + '26';
+      ctx.fill();
+      ctx.setLineDash([6, 4]);
+      ctx.lineDashOffset = -time * 28;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Expanding inner charge circle showing exact trigger timing
+      ctx.beginPath();
+      ctx.ellipse(tg.x, tg.y, rx * pct, ry * pct, 0, 0, Math.PI * 2);
+      ctx.fillStyle = col + '52';
+      ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Label above telegraph
+      if (tg.label) {
+        ctx.font = '900 10.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(10, 14, 24, 0.90)';
+        ctx.strokeText(tg.label, tg.x, tg.y - ry * 0.45);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(tg.label, tg.x, tg.y - ry * 0.45);
       }
       ctx.restore();
     }
@@ -3446,7 +3751,7 @@
   paintedMapImage.onerror = () => {
     paintedMapReady = false;
   };
-  paintedMapImage.src = 'assets/map-bg-13x22.webp?v=20261231v12';
+  paintedMapImage.src = 'assets/map-bg-13x22.webp?v=20261231v13';
 
   function drawWoodlandExtension(ctx, x, y, w, h, originX, originY, scale) {
     if (!woodlandTile) return;
@@ -3584,7 +3889,8 @@
     ctx.restore();
 
     for (const t of state.sortedTiles) {
-      if (!t.obstacle && t.chest && !t.unit) drawChest(ctx, t, r, time);
+      const isDblChest = !!(state.stageCfg && state.stageCfg.chestGold >= 60);
+      if (!t.obstacle && t.chest && !t.unit) drawChest(ctx, t, r, time, isDblChest);
     }
     for (const b of badges) {
       drawCostBadge(ctx, b.t.x, b.t.y + 1, b.cost, b.affordable, r, b.front);
@@ -3651,7 +3957,7 @@
         const tileAffordable = !popFull && tileCost != null && state.gold >= tileCost;
         drawHexTile(ctx, tile, state.hexR, t, tileAffordable, tileCost, ownerRaceId, isFront, isoY);
       }
-      if (tile.chest && !tile.unit) drawChest(ctx, tile, state.hexR, t);
+      if (tile.chest && !tile.unit) drawChest(ctx, tile, state.hexR, t, !!(state.stageCfg && state.stageCfg.chestGold >= 60));
     }
 
     if (!painted && !cache) {
@@ -3659,6 +3965,7 @@
     }
 
     drawPlaguePools(ctx, state.plaguePools, state.hexR, t);
+    drawBossTelegraphs(ctx, state.bossTelegraphs, isoY, t);
 
     for (const tile of state.sortedTiles) {
       if (tile.unit) {
